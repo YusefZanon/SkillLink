@@ -1,0 +1,24 @@
+
+.freelancer-layout {
+  min-height: 100vh;
+  background: #f5f7fb;
+}
+
+.freelancer-main {
+  min-height: 100vh;
+  margin-left: 260px;
+}
+
+.freelancer-content {
+  padding: 30px 32px;
+}
+
+@media (max-width: 768px) {
+  .freelancer-main {
+    margin-left: 0;
+  }
+
+  .freelancer-content {
+    padding: 70px 14px 20px;
+  }
+}

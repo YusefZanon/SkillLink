@@ -1,0 +1,274 @@
+.applicants-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1100px;
+}
+
+.applicants-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  color: #686cda;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.applicants-job {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+  background: #fff;
+  border: 1px solid #eceef3;
+  border-radius: 16px;
+}
+
+.applicants-job-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  color: #686cda;
+  background: #eeeffd;
+  border-radius: 12px;
+}
+
+.applicants-job-info { flex: 1; min-width: 0; }
+.applicants-job-info h1 { margin: 6px 0 4px; color: #263148; font-size: 20px; }
+.applicants-job-info p { margin: 0; color: #8992a2; font-size: 13px; }
+
+.applicants-job-status,
+.applicant-status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.applicants-job-status.open { color: #298c68; background: #e8f7ef; }
+.applicants-job-status.progress { color: #4f76c9; background: #edf2ff; }
+.applicants-job-status.completed { color: #7770a5; background: #f0eef8; }
+.applicants-job-status.closed { color: #8a5a44; background: #fbefe8; }
+
+.applicant-status.review { color: #b7791f; background: #fef6e4; }
+.applicant-status.interview { color: #4f76c9; background: #edf2ff; }
+.applicant-status.accepted { color: #298c68; background: #e8f7ef; }
+.applicant-status.rejected { color: #c24141; background: #fdecec; }
+.applicant-status.pending { color: #6b7280; background: #f3f4f6; }
+
+.applicants-job-count {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: #686cda;
+}
+
+.applicants-job-count strong { color: #263148; font-size: 22px; }
+.applicants-job-count span { color: #8992a2; font-size: 11px; }
+
+.applicants-note {
+  margin: 0;
+  padding: 10px 14px;
+  color: #7a5b16;
+  background: #fff8e6;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.applicants-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.applicants-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  color: #4b566b;
+  background: #fff;
+  border: 1px solid #e5e8ef;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.applicants-filters button span {
+  padding: 0 7px;
+  color: #686cda;
+  background: #eeeffd;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.applicants-filters button.active {
+  color: #fff;
+  background: #686cda;
+  border-color: #686cda;
+}
+
+.applicants-filters button.active span { color: #fff; background: rgba(255, 255, 255, 0.22); }
+
+.applicants-list { display: flex; flex-direction: column; gap: 14px; }
+
+.applicant-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #eceef3;
+  border-radius: 16px;
+}
+
+.applicant-top { display: flex; align-items: flex-start; gap: 14px; }
+
+.applicant-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  color: #fff;
+  background: linear-gradient(135deg, #7b7fe6, #5558c9);
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.applicant-avatar.large { width: 60px; height: 60px; font-size: 20px; }
+
+.applicant-identity { flex: 1; min-width: 0; }
+.applicant-identity h3 { margin: 0; color: #263148; font-size: 16px; }
+.applicant-identity p { margin: 2px 0 8px; color: #686cda; font-size: 13px; }
+
+.applicant-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.applicant-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #8992a2;
+  font-size: 12px;
+}
+
+.applicant-skills { display: flex; flex-wrap: wrap; gap: 6px; }
+.applicant-skills span {
+  padding: 4px 10px;
+  color: #5558c9;
+  background: #eeeffd;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.applicant-cover {
+  padding: 12px 14px;
+  background: #f7f8fb;
+  border-radius: 10px;
+}
+
+.applicant-cover strong { color: #4b566b; font-size: 12px; }
+.applicant-cover p {
+  margin: 6px 0 0;
+  color: #4b566b;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.applicant-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+.applicant-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.applicant-actions button:disabled { opacity: 0.55; cursor: wait; }
+.applicant-actions .ghost { color: #4b566b; background: #fff; border-color: #e5e8ef; }
+.applicant-actions .shortlist { color: #4f76c9; background: #edf2ff; }
+.applicant-actions .accept { color: #fff; background: #2f9e74; }
+.applicant-actions .reject { color: #c24141; background: #fdecec; }
+
+.applicants-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 48px 20px;
+  color: #8992a2;
+  background: #fff;
+  border: 1px dashed #dfe2ea;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.applicants-empty h3 { margin: 6px 0 0; color: #263148; }
+.applicants-empty p { margin: 0; font-size: 13px; }
+
+.applicants-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 26, 45, 0.5);
+}
+
+.applicants-modal {
+  position: relative;
+  width: min(100%, 560px);
+  max-height: 88vh;
+  padding: 26px;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.applicants-modal h4 { margin: 20px 0 8px; color: #263148; font-size: 14px; }
+.applicants-modal-bio { margin: 0; color: #4b566b; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+
+.applicants-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #818a99;
+  background: #f5f6f9;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.applicants-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 96px;
+  z-index: 1100;
+  padding: 12px 18px;
+  color: #fff;
+  background: #263148;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .applicants-job { flex-wrap: wrap; }
+  .applicant-top { flex-wrap: wrap; }
+  .applicant-actions { justify-content: flex-start; }
+}

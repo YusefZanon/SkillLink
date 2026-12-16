@@ -1,0 +1,160 @@
+/* Markdown inside assistant answers and guide pages */
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+.markdown p { margin: 0 0 8px; line-height: 1.6; }
+.markdown ul,
+.markdown ol { margin: 0 0 8px; padding-inline-start: 20px; line-height: 1.6; }
+.markdown li + li { margin-top: 2px; }
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 { margin: 14px 0 6px; font-size: 15px; color: #111827; }
+.markdown h3 { font-size: 17px; }
+.markdown code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(99, 102, 241, 0.1);
+  font-size: 0.92em;
+}
+
+.ai-user-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.ai-message-bubble.failed {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.ai-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.ai-sources button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid #e0e7ff;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ai-sources button:hover { background: #e0e7ff; }
+
+.ai-messages.compact { padding: 14px; gap: 14px; }
+
+/* Guide page viewer */
+.guide-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.guide-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  max-height: 85vh;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+}
+
+.guide-modal header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid #e5e7eb;
+  color: #4f46e5;
+}
+
+.guide-modal header div { flex: 1; }
+.guide-modal header span { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #6b7280; }
+.guide-modal header h2 { margin: 2px 0 0; font-size: 19px; color: #111827; }
+
+.guide-modal header button {
+  border: none;
+  background: none;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.guide-modal-body {
+  padding: 18px 22px 24px;
+  overflow-y: auto;
+  color: #374151;
+}
+
+/* Recent chats on the AI Assistant page */
+.ai-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.ai-history-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+}
+
+.ai-history-item > button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #f9fafb;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ai-history-item.active > button:first-child {
+  border-color: #c7d2fe;
+  background: #eef2ff;
+}
+
+.ai-history-item strong {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111827;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-history-item small { font-size: 11px; color: #6b7280; }
+
+.ai-history-delete {
+  padding: 6px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: #9ca3af;
+  cursor: pointer;
+}
+
+.ai-history-delete:hover { background: #fef2f2; color: #dc2626; }
+
+.ai-stop-button {
+  background: #ef4444 !important;
+}
