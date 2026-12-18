@@ -1,0 +1,72 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: skilllink
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: skilllink_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U skilllink" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://skilllink:test-only@localhost:5432/skilllink_test
+      KB_SOURCE_DIR: ${{ github.workspace }}/docs/kb
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-dev.txt -c constraints.txt
+      - run: python -m pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SkillLink-main
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  browser:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Create settings for this run
+        run: |
+          sed -e 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-only-database/' \
+              -e 's/^JWT_SECRET=$/JWT_SECRET=ci-only-0123456789-0123456789-0123456789/' \
+              -e 's/^ADMIN_PASSWORD=$/ADMIN_PASSWORD=Ci-only-Admin1/' .env.example > .env
+      - run: docker compose up -d --build --wait db backend frontend
+      - run: pip install -r e2e/requirements.txt && playwright install --with-deps chromium
+      - run: python -m pytest -q e2e
+        env:
+          SITE_URL: http://localhost:8080
+          ADMIN_EMAIL: admin@skilllink.app
+          ADMIN_PASSWORD: Ci-only-Admin1
+      - if: failure()
+        run: docker compose logs --tail 200 backend frontend

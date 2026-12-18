@@ -42,8 +42,7 @@ def test_arabic_pages_are_arabic():
 @pytest.mark.parametrize("language", ["en", "ar"])
 def test_numbers_match_backend_rules(language):
     tokens = _text("applying-and-tokens", language)
-    for number in (settings.token_tier_low_max, settings.token_tier_mid_max, settings.token_cost_low,
-                   settings.token_cost_mid, settings.token_cost_high, settings.welcome_bonus):
+    for number in (settings.application_token_cost, settings.assistant_token_cost, settings.welcome_bonus):
         assert re.search(rf"(?<!\d){number}(?!\d)", tokens), f"{number} missing from applying-and-tokens/{language}"
     for package in TOKEN_PACKAGES:
         assert package["name"] in tokens
@@ -67,8 +66,11 @@ def test_numbers_match_backend_rules(language):
 @pytest.mark.parametrize("language", ["en", "ar"])
 def test_status_names_documented(language):
     apps = _text("saved-jobs-and-applications", language)
-    for label in ("Under Review", "Shortlisted", "Accepted", "Rejected", "Withdrawn"):
+    for label in ("Under Review", "Shortlisted", "Accepted", "Rejected", "Withdrawn", "Cancelled"):
         assert label in apps
+    posting = _text("posting-jobs", language)
+    for label in ("Waiting for Approval", "Not Approved"):
+        assert label in posting
     jobs = _text("finding-jobs", language)
     for label in ("Open", "In Progress", "Completed", "Closed"):
         assert label in jobs

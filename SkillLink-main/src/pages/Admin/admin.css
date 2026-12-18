@@ -404,3 +404,21 @@
 @media (max-width: 640px) {
   .admin-form-row { grid-template-columns: 1fr; }
 }
+
+.admin-status-select {
+  padding: 9px 12px;
+  color: #4b566b;
+  background: #fff;
+  border: 1px solid #e5e8ef;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.admin-job { display: flex; flex-direction: column; gap: 10px; }
+.admin-job-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.admin-job-head h2 { margin: 0 0 4px; }
+.admin-job p { margin: 0; color: #4b566b; font-size: 13px; line-height: 1.6; }
+.admin-job .admin-job-facts { color: #8992a2; }
+.admin-job .admin-job-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.admin-job-actions { display: flex; flex-wrap: wrap; gap: 8px; }

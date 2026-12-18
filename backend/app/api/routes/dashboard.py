@@ -7,7 +7,7 @@ from app.db.session import get_db
 from app.models import Application, Job, SavedJob, User, job_skills, user_skills
 from app.schemas.common import CamelModel
 from app.schemas.job import JobOut
-from app.services.jobs import jobs_to_out
+from app.services.jobs import jobs_to_out, open_job_conditions
 from app.services.users import profile_completion
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -29,6 +29,7 @@ class FreelancerDashboard(CamelModel):
 
 class ClientStats(CamelModel):
     total_projects: int
+    waiting_projects: int
     open_projects: int
     in_progress_projects: int
     completed_projects: int
@@ -55,7 +56,7 @@ async def freelancer_dashboard(user: User = Depends(require_freelancer), db: Asy
     )
     already_applied = select(Application.job_id).where(Application.freelancer_id == user.id)
     jobs = (await db.scalars(
-        select(Job).where(Job.status == "open", Job.id.not_in(already_applied))
+        select(Job).where(*open_job_conditions(), Job.id.not_in(already_applied))
         .order_by(match_count.desc(), Job.featured.desc(), Job.created_at.desc()).limit(6)
     )).all()
 
@@ -85,6 +86,7 @@ async def client_dashboard(user: User = Depends(require_client), db: AsyncSessio
     )).all())
     return ClientStats(
         total_projects=sum(status_counts.values()),
+        waiting_projects=status_counts.get("pending", 0),
         open_projects=status_counts.get("open", 0),
         in_progress_projects=status_counts.get("in_progress", 0),
         completed_projects=status_counts.get("completed", 0),

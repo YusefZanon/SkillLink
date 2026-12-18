@@ -11,20 +11,23 @@ import { useRealtime } from '../../context/RealtimeContext';
 import { useStore } from '../../context/StoreContext';
 import { api } from '../../services/api';
 import { JOB_STATUS, formatDate, mapJob } from '../../utils/format';
+import { usePlatformRules } from '../../services/rules';
 import JobFormModal from '../../components/jobs/JobFormModal';
 import './index.css';
 
-const STATUS_FILTERS = ['All', 'open', 'in_progress', 'completed', 'closed'];
+const STATUS_FILTERS = ['All', ...Object.keys(JOB_STATUS)];
 
 const ACTIVITY_ICONS = {
   application: FileText,
   completed: CheckCircle2,
+  submitted: Clock,
   published: Plus,
   closed: Lock,
 };
 
 export default function ClientDashboard() {
   const navigate = useNavigate();
+  const { supportEmail } = usePlatformRules();
   const { user } = useAuth();
   const { subscribe } = useRealtime();
   const { activities = [], loadActivities } = useStore();
@@ -130,7 +133,9 @@ export default function ClientDashboard() {
   };
 
   const viewApplicants = (project) => navigate(`/client/jobs/${project.id}/applicants`);
-  const editable = (project) => ['open', 'in_progress'].includes(project.status);
+  // Once a freelancer is accepted, the agreed work can no longer be changed.
+  const editable = (project) => ['pending', 'open', 'rejected'].includes(project.status);
+  const expired = (project) => project.status === 'open' && !project.acceptsApplications;
   const statusInfo = (status) => JOB_STATUS[status] || { label: status, className: 'open' };
   const firstName = user?.fullName?.split(' ')[0] || '';
 
@@ -164,7 +169,7 @@ export default function ClientDashboard() {
           <div className="client-stat-label">Open Projects</div>
           <div className="client-stat-bottom">
             <strong>{stats?.openProjects ?? '–'}</strong>
-            <span>Accepting proposals</span>
+            <span>{stats?.waitingProjects ? `${stats.waitingProjects} waiting for approval` : 'Accepting proposals'}</span>
           </div>
         </div>
 
@@ -255,7 +260,7 @@ export default function ClientDashboard() {
                             <CheckCircle2 size={14} /> Mark as completed
                           </button>
                         )}
-                        {project.status === 'open' && (
+                        {editable(project) && (
                           <button onClick={() => deleteProject(project)} className="delete" disabled={busy}>
                             <Trash2 size={14} /> Delete project
                           </button>
@@ -273,6 +278,13 @@ export default function ClientDashboard() {
                   <span><Wallet size={14} /> {project.budget}</span>
                   <span><CalendarDays size={14} /> {project.deadline ? formatDate(project.deadline) : 'No deadline'}</span>
                 </div>
+
+                {project.reviewNote && (
+                  <p className="review-note" dir="auto"><strong>Why it was not approved:</strong> {project.reviewNote}</p>
+                )}
+                {expired(project) && (
+                  <p className="review-note">The deadline has passed, so freelancers no longer see this project. Set a later deadline to show it again.</p>
+                )}
 
                 <div className="client-project-footer">
                   <button onClick={() => viewApplicants(project)}>
@@ -292,7 +304,7 @@ export default function ClientDashboard() {
                 <p>
                   {projects.length
                     ? 'Try another search or change the selected status.'
-                    : 'Click "Post a New Project" to publish your first project.'}
+                    : 'Click "Post a New Project" to send your first project for approval.'}
                 </p>
               </div>
             )}
@@ -340,7 +352,7 @@ export default function ClientDashboard() {
 
           <div className="client-help-card">
             <div><LifeBuoy size={18} /><strong>Need help?</strong></div>
-            <p>Ask the AI Assistant (chat icon at the bottom right) or contact support@skilllink.example.</p>
+            <p>Ask the AI Assistant (chat icon at the bottom right) or contact {supportEmail}.</p>
             <button onClick={() => navigate('/ai-assistant')}>Ask the AI Assistant</button>
           </div>
         </aside>

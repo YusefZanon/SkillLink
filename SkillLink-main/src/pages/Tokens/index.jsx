@@ -5,10 +5,12 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { api } from '../../services/api';
+import { usePlatformRules } from '../../services/rules';
 import './index.css';
 
 export default function Tokens() {
   const { user, tokenTransactions = [], purchaseTokens } = useStore();
+  const rules = usePlatformRules();
   const [toast, setToast] = useState('');
   const [packages, setPackages] = useState([]);
   const [totals, setTotals] = useState({ totalSpent: 0, totalReceived: 0 });
@@ -80,7 +82,7 @@ export default function Tokens() {
             <Coins size={32} />
             <strong>{balance.toLocaleString()}</strong>
           </div>
-          <p>Your tokens help you apply for freelance opportunities.</p>
+          <p>{user?.role === 'client' ? 'Use your tokens for the AI Assistant.' : 'Use your tokens to apply to jobs and for the AI Assistant.'}</p>
           <small>Demo store: no real money is charged and no card details are needed.</small>
         </div>
         <div className="tokens-balance-decoration">
@@ -181,9 +183,10 @@ export default function Tokens() {
         <div>
           <h3>How do tokens work?</h3>
           <p>
-            Tokens are used to submit applications for freelance jobs.
-            Each opportunity has its own token cost, which is deducted
-            from your balance when you apply.
+            {user?.role === 'client'
+              ? `Posting projects is free. Each answer from the AI Assistant costs ${rules.assistantCost ?? '…'} tokens.`
+              : `Every job application costs ${rules.applicationCost ?? '…'} tokens, and each answer from the AI Assistant costs ${rules.assistantCost ?? '…'} tokens.`}
+            {' '}Greetings and questions the assistant cannot answer are free.
           </p>
         </div>
       </section>

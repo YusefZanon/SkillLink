@@ -8,7 +8,9 @@ title: Finding Jobs
 
 ## Browse Jobs page
 
-Click **Browse Jobs** in the sidebar to see every job that is currently **open** for applications. Jobs that are in progress, completed or closed are not listed.
+Click **Browse Jobs** in the sidebar to see every job that is currently **open** for applications. Jobs that are in progress, completed, closed or past their deadline are not listed.
+
+A **Verified** badge means the SkillLink team checked the client's account. Click **Load more** at the end of the list to see more jobs.
 
 Each job card shows the title, the client's company, the work type (Remote, Hybrid or Onsite), the budget, when it was posted, the required skills and how many tokens it costs to apply.
 
@@ -16,10 +18,10 @@ Each job card shows the title, the client's company, the work type (Remote, Hybr
 
 At the top of **Browse Jobs** you can:
 
-- **Search** by keyword. The search looks in job titles, descriptions and categories.
+- **Search** by keyword. The search looks in job titles, descriptions, categories, required skills, and company and client names.
 - Filter by **category**, for example Web Development, Mobile Development, UI/UX Design, Graphic Design, Writing & Translation, Digital Marketing, Data & AI, Video & Animation or Other.
 - Filter by **job type**: Remote, Hybrid or Onsite.
-- **Sort** by Latest (newest first; featured jobs appear at the top), Highest budget, Lowest budget or Fewest tokens.
+- **Sort** by Latest (newest first; featured jobs appear at the top), Highest budget, or Lowest budget.
 
 Click **Clear filters** to reset everything.
 

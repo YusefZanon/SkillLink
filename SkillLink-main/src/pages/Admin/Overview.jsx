@@ -93,7 +93,9 @@ export default function AdminOverview() {
               <div className="admin-stat-icon blue"><BriefcaseBusiness size={20} /></div>
               <span>Jobs</span>
               <strong>{sum(stats.jobs)}</strong>
-              <small>{stats.jobs.open || 0} open</small>
+              <small>
+                {stats.jobs.open || 0} open · <Link to="/admin/jobs">{stats.jobs.pending || 0} waiting for approval</Link>
+              </small>
             </div>
             <div className="admin-stat">
               <div className="admin-stat-icon orange"><FileText size={20} /></div>

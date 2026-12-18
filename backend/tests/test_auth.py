@@ -1,4 +1,6 @@
 """Step 3: authentication and users."""
+import asyncio
+
 from sqlalchemy import text
 
 from tests.conftest import register
@@ -6,11 +8,11 @@ from tests.conftest import register
 
 async def test_register_freelancer_gets_bonus(client):
     account = await register(client, "freelancer")
-    assert account["user"]["tokenBalance"] == 50
+    assert account["user"]["tokenBalance"] == 40
     assert account["user"]["role"] == "freelancer"
     response = await client.get("/api/tokens/transactions", headers=account["headers"])
     items = response.json()["items"]
-    assert [(t["type"], t["amount"]) for t in items] == [("bonus", 50)]
+    assert [(t["type"], t["amount"]) for t in items] == [("bonus", 40)]
 
 
 async def test_duplicate_email_conflict(client):
@@ -134,3 +136,66 @@ async def test_profile_update_and_completion(client):
     assert public.status_code == 200
     assert public.json()["title"] == "Frontend Developer"
     assert "email" not in public.json()
+
+
+async def test_login_attempts_are_limited(client):
+    account = await register(client, email="guess@example.com")
+    await register(client, email="other@example.com")
+    wrong = {"email": "guess@example.com", "password": "Wrong1234"}
+    codes = [(await client.post("/api/auth/login", json=wrong)).status_code for _ in range(6)]
+    assert codes == [401] * 5 + [429]
+    # Even the right password has to wait, but other accounts are not affected.
+    right = {"email": "guess@example.com", "password": account["password"]}
+    blocked = await client.post("/api/auth/login", json=right)
+    assert blocked.status_code == 429 and blocked.headers["retry-after"]
+    other = {"email": "other@example.com", "password": account["password"]}
+    assert (await client.post("/api/auth/login", json=other)).status_code == 200
+
+
+async def test_successful_login_clears_failed_attempts(client):
+    account = await register(client, email="typo@example.com")
+    for _ in range(3):
+        for _ in range(4):
+            await client.post("/api/auth/login", json={"email": "typo@example.com", "password": "Wrong1234"})
+        ok = await client.post("/api/auth/login", json={"email": "typo@example.com", "password": account["password"]})
+        assert ok.status_code == 200
+
+
+async def test_changing_password_logs_out_other_devices(client):
+    account = await register(client, email="two@example.com")
+    other_device_cookie = client.cookies.get("sl_refresh")
+    client.cookies.clear()
+    login = await client.post("/api/auth/login", json={"email": "two@example.com", "password": account["password"]})
+    here = {"Authorization": f"Bearer {login.json()['accessToken']}"}
+
+    changed = await client.post("/api/auth/change-password", headers=here,
+                                json={"currentPassword": account["password"], "newPassword": "NewPassw0rd"})
+    assert changed.status_code == 200, changed.text
+    # The other device: its access token and its refresh cookie both stop working.
+    assert (await client.get("/api/auth/me", headers=account["headers"])).status_code == 401
+    # This device continues with the token and cookie from the response.
+    fresh = {"Authorization": f"Bearer {changed.json()['accessToken']}"}
+    assert (await client.get("/api/auth/me", headers=fresh)).status_code == 200
+    assert (await client.post("/api/auth/refresh")).status_code == 200
+    client.cookies.clear()
+    client.cookies.set("sl_refresh", other_device_cookie, path="/api/auth")
+    assert (await client.post("/api/auth/refresh")).status_code == 401
+
+
+async def test_dead_cookie_is_removed(client):
+    client.cookies.set("sl_refresh", "not-a-token", path="/api/auth")
+    response = await client.post("/api/auth/refresh")
+    assert response.status_code == 401
+    assert 'sl_refresh=""' in response.headers["set-cookie"]
+
+
+async def test_simultaneous_registration_with_one_email(client):
+    body = {"fullName": "Twin User", "email": "twin@example.com", "password": "Passw0rd!", "role": "client"}
+    results = await asyncio.gather(*[client.post("/api/auth/register", json=body) for _ in range(3)])
+    assert sorted(r.status_code for r in results) == [201, 409, 409]
+
+
+async def test_name_of_spaces_is_refused(client):
+    account = await register(client)
+    response = await client.put("/api/users/me/profile", headers=account["headers"], json={"fullName": "     "})
+    assert response.status_code == 422

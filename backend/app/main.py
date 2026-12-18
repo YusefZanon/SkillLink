@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select, text
 
@@ -14,6 +15,8 @@ from app.api.routes import (
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models import KbDocument
+from app.schemas.common import CamelModel
+from app.schemas.job import CATEGORIES
 from app.services import kb_indexing, llm
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -69,6 +72,12 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="SkillLink API", version="1.0.0", lifespan=lifespan,
               docs_url="/api/docs", openapi_url="/api/openapi.json")
 
+# Only needed when the UI is hosted at another address (CORS_ORIGINS in .env).
+if settings.cors_origin_list:
+    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=True,
+                       allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+                       allow_headers=["Authorization", "Content-Type"])
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_handler(_: Request, exc: RequestValidationError):
@@ -83,6 +92,22 @@ async def validation_handler(_: Request, exc: RequestValidationError):
 
 
 api = APIRouter(prefix="/api")
+
+
+class PlatformRules(CamelModel):
+    """Numbers and lists the UI shows, so they are written in one place only."""
+    welcome_bonus: int
+    application_cost: int
+    assistant_cost: int
+    categories: list[str]
+    support_email: str
+
+
+@api.get("/rules", response_model=PlatformRules, tags=["rules"])
+async def platform_rules():
+    return PlatformRules(welcome_bonus=settings.welcome_bonus, application_cost=settings.application_token_cost,
+                         assistant_cost=settings.assistant_token_cost, categories=CATEGORIES,
+                         support_email=settings.support_email)
 
 
 @api.get("/health", tags=["health"])

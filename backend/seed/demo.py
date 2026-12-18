@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings, tokens_for_budget
+from app.core.config import settings
 from app.core.security import hash_password
 from app.models import (
     Activity, Application, ClientProfile, Conversation, ConversationParticipant, FreelancerProfile, Job, Message,
@@ -41,6 +41,8 @@ FREELANCERS = [
      "Bilingual Arabic/English writer for websites, blogs and product documentation.",
      ["Copywriting", "Translation", "SEO", "Arabic"]),
 ]
+
+VERIFIED = {"ahmed.hassan", "sarah.mohamed", "mohamed.ahmed", "mariam.ali"}
 
 # (client, title, category, work_type, min, max, payment, experience, featured, days_ago, deadline_days, skills, desc)
 JOBS = [
@@ -124,14 +126,14 @@ async def seed_demo(db: AsyncSession) -> None:
 
     for handle, name, company, location, bio in CLIENTS:
         user = User(id=uuid.uuid4(), email=demo_email(handle), password_hash=password_hash, full_name=name,
-                    role="client", token_balance=settings.welcome_bonus)
+                    role="client", token_balance=settings.welcome_bonus, is_verified=handle in VERIFIED)
         user.client_profile = ClientProfile(company_name=company, location=location, bio=bio)
         users[handle] = user
         db.add(user)
 
     for handle, name, title, location, rate, bio, skills in FREELANCERS:
         user = User(id=uuid.uuid4(), email=demo_email(handle), password_hash=password_hash, full_name=name,
-                    role="freelancer", token_balance=settings.welcome_bonus + 200)
+                    role="freelancer", token_balance=settings.welcome_bonus + 200, is_verified=handle in VERIFIED)
         user.freelancer_profile = FreelancerProfile(title=title, location=location, hourly_rate=rate, bio=bio)
         user.skills = await get_or_create_skills(db, skills)
         users[handle] = user
@@ -151,7 +153,8 @@ async def seed_demo(db: AsyncSession) -> None:
          skills, description) in JOBS:
         job = Job(id=uuid.uuid4(), client_id=users[client].id, title=title, description=description,
                   category=category, work_type=work_type, budget_min=low, budget_max=high, payment_type=payment,
-                  experience_level=experience, tokens_required=tokens_for_budget(high), featured=featured,
+                  experience_level=experience, tokens_required=settings.application_token_cost,
+                  featured=featured, status="open",
                   deadline=date.today() + timedelta(days=deadline_days),
                   created_at=now - timedelta(days=days_ago, hours=len(jobs)))
         job.skills = await get_or_create_skills(db, skills)
@@ -159,6 +162,12 @@ async def seed_demo(db: AsyncSession) -> None:
         db.add(job)
         db.add(Activity(user_id=users[client].id, type="published", title="Job published", description=title,
                         created_at=job.created_at))
+    # One job waits for approval, so the admin page is not empty.
+    db.add(Job(id=uuid.uuid4(), client_id=users["omar.khaled"].id, title="Online Store Product Photos",
+               description="Edit and retouch 60 product photos for an online store, with a consistent white background.",
+               category="Graphic Design", work_type="Remote", budget_min=80, budget_max=160, payment_type="fixed",
+               experience_level="Entry Level", tokens_required=settings.application_token_cost, status="pending",
+               deadline=date.today() + timedelta(days=21)))
     await db.flush()
 
     applications: dict[tuple[str, str], Application] = {}

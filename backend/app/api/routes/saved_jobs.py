@@ -10,7 +10,7 @@ from app.db.session import get_db
 from app.models import Job, SavedJob, User
 from app.schemas.job import JobOut
 from app.services.events import record_activity
-from app.services.jobs import get_job_or_404, jobs_to_out
+from app.services.jobs import get_job_or_404, get_visible_job, jobs_to_out
 
 router = APIRouter(prefix="/saved-jobs", tags=["saved jobs"])
 
@@ -26,7 +26,7 @@ async def list_saved(freelancer: User = Depends(require_freelancer), db: AsyncSe
 
 @router.post("/{job_id}", response_model=JobOut)
 async def save_job(job_id: uuid.UUID, freelancer: User = Depends(require_freelancer), db: AsyncSession = Depends(get_db)):
-    job = await get_job_or_404(db, job_id)
+    job = await get_visible_job(db, job_id, freelancer)
     result = await db.execute(
         insert(SavedJob).values(user_id=freelancer.id, job_id=job.id).on_conflict_do_nothing()
     )

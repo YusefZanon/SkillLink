@@ -1,16 +1,22 @@
-# React + Vite
+# SkillLink frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The React app for SkillLink, built with Vite. The backend is in `../backend`, and the main README explains how to run everything together.
 
-Currently, two official plugins are available:
+## Work on the UI
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Start the backend with its development port: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` (in the main folder).
+2. In this folder, run `npm ci` once, then `npm run dev`. Node 22 is needed.
 
-## React Compiler
+`npm run lint` and `npm run build` must pass before a change is merged.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Where things are
 
-## Expanding the ESLint configuration
+| Folder | What it holds |
+|---|---|
+| `src/pages` | One folder per page |
+| `src/components` | Shared parts: layout, job dialogs, AI assistant |
+| `src/context` | Login, live updates and the user's data |
+| `src/services/api.js` | All requests to the backend, including login renewal |
+| `src/services/rules.js` | Token prices and categories, read from the backend |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Set `VITE_API_URL` only when the API is hosted at another address (see `CORS_ORIGINS` in `.env.example`).

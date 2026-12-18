@@ -4,6 +4,7 @@ import {
   Bot, Send, Sparkles, Zap, MessageSquare, Plus, Square, Trash2, HelpCircle
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { usePlatformRules } from '../../services/rules';
 import AssistantMessages from '../../components/assistant/AssistantMessages';
 import useAssistantChat from '../../components/assistant/useAssistantChat';
 import { quickActionsFor, welcomeText } from '../../components/assistant/prompts';
@@ -14,6 +15,7 @@ const MAX_QUESTION = 1000;
 
 export default function AIAssistant() {
   const { user } = useAuth();
+  const { assistantCost } = usePlatformRules();
   const [searchParams] = useSearchParams();
   const initialSession = searchParams.get('s');
   const chat = useAssistantChat({ withSessions: true });
@@ -155,8 +157,8 @@ export default function AIAssistant() {
           <div className="ai-usage-card">
             <Zap size={17} />
             <div>
-              <strong>Free to use</strong>
-              <span>No tokens are charged for assistant questions</span>
+              <strong>{user?.role === 'admin' ? 'Free for administrators' : `${assistantCost ?? '…'} tokens per answer`}</strong>
+              <span>Greetings and questions it cannot answer are free</span>
             </div>
           </div>
         </aside>

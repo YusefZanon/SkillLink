@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Plus, Save, X } from 'lucide-react';
 import { api } from '../../services/api';
-import { CATEGORIES } from '../../utils/format';
+import { usePlatformRules } from '../../services/rules';
 
 const emptyForm = {
   title: '',
@@ -16,13 +16,6 @@ const emptyForm = {
   description: '',
 };
 
-function tokenCost(budgetMax) {
-  const max = Number(budgetMax) || 0;
-  if (max <= 300) return 5;
-  if (max <= 800) return 10;
-  return 15;
-}
-
 function todayIso() {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
@@ -32,6 +25,7 @@ function todayIso() {
 /** Post a new project, or edit one (when `job` is given). */
 export default function JobFormModal({ job, onClose, onSaved }) {
   const editing = Boolean(job);
+  const { categories, applicationCost } = usePlatformRules();
   const [form, setForm] = useState(() => (job
     ? {
         title: job.title,
@@ -49,6 +43,11 @@ export default function JobFormModal({ job, onClose, onSaved }) {
   const [skillInput, setSkillInput] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // The server's list, plus the current value so the select is never empty while it loads.
+  const categoryOptions = categories.includes(form.category) ? categories : [form.category, ...categories];
+  const needsApproval = !editing || job.status !== 'open'
+    || form.title.trim() !== job.title || form.description.trim() !== job.description || form.category !== job.category;
 
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
@@ -88,7 +87,7 @@ export default function JobFormModal({ job, onClose, onSaved }) {
     setError('');
     try {
       const saved = editing ? await api.put(`/jobs/${job.id}`, payload) : await api.post('/jobs', payload);
-      onSaved(saved, editing ? 'Project updated.' : 'Your project has been published!');
+      onSaved(saved, saved.status === 'pending' ? 'Project sent for approval.' : 'Project updated.');
     } catch (err) {
       setError(err.message);
       setSaving(false);
@@ -123,7 +122,7 @@ export default function JobFormModal({ job, onClose, onSaved }) {
             <label>
               Category
               <select value={form.category} onChange={set('category')}>
-                {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+                {categoryOptions.map((category) => <option key={category}>{category}</option>)}
               </select>
             </label>
             <label>
@@ -164,8 +163,8 @@ export default function JobFormModal({ job, onClose, onSaved }) {
               <input required type="number" min="1" max="1000000" value={form.budgetMax} onChange={set('budgetMax')} placeholder="500" />
             </label>
           </div>
-          {form.budgetMax && (
-            <p className="client-form-hint">Freelancers will pay {tokenCost(form.budgetMax)} tokens to apply.</p>
+          {applicationCost !== null && (
+            <p className="client-form-hint">Posting is free. Freelancers pay {applicationCost} tokens to apply.</p>
           )}
 
           <label>
@@ -215,12 +214,17 @@ export default function JobFormModal({ job, onClose, onSaved }) {
             />
           </label>
 
+          <p className="client-form-hint">
+            {needsApproval
+              ? 'The SkillLink team checks the project before freelancers can see it.'
+              : 'These changes are visible immediately. A new title, description or category needs approval again.'}
+          </p>
           {error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="client-modal-actions">
             <button type="button" className="client-cancel-button" onClick={onClose}>Cancel</button>
             <button type="submit" className="client-primary-button" disabled={saving}>
-              {editing ? <><Save size={16} /> Save Changes</> : <><Plus size={16} /> Publish Project</>}
+              {needsApproval ? <><Plus size={16} /> Send for Approval</> : <><Save size={16} /> Save Changes</>}
             </button>
           </div>
         </form>

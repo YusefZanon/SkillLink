@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStore } from '../../context/StoreContext';
 import { api, streamPost } from '../../services/api';
 
 let tempId = 0;
@@ -9,6 +10,7 @@ const nextTempId = () => `tmp-${(tempId += 1)}`;
  * and opens, lists and deletes saved chats.
  */
 export default function useAssistantChat({ withSessions = false } = {}) {
+  const { refreshTokens } = useStore();
   const [sessionId, setSessionId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [sending, setSending] = useState(false);
@@ -65,6 +67,7 @@ export default function useAssistantChat({ withSessions = false } = {}) {
             updateMessage(assistantId, () => ({ sources: Array.isArray(data) ? data : [] }));
           } else if (event === 'done') {
             updateMessage(assistantId, () => ({ id: data.messageId, streaming: false }));
+            if (data.tokensCharged) refreshTokens();
           }
         },
       });
@@ -72,6 +75,7 @@ export default function useAssistantChat({ withSessions = false } = {}) {
     } catch (err) {
       if (err.name === 'AbortError') {
         updateMessage(assistantId, (m) => ({ streaming: false, content: m.content || '(stopped)' }));
+        refreshTokens();
       } else {
         updateMessage(assistantId, () => ({ streaming: false, failed: true, content: err.message }));
       }
@@ -80,7 +84,7 @@ export default function useAssistantChat({ withSessions = false } = {}) {
       setSending(false);
       if (isNewSession && withSessions) loadSessions();
     }
-  }, [sessionId, withSessions, loadSessions]);
+  }, [sessionId, withSessions, loadSessions, refreshTokens]);
 
   const stop = useCallback(() => {
     abortRef.current?.abort();

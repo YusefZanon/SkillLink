@@ -6,6 +6,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useRealtime } from '../../context/RealtimeContext';
 import { api } from '../../services/api';
+import VerifiedBadge from '../../components/VerifiedBadge';
 import { APPLICATION_STATUS, chatDayLabel, formatTime, shortTime, timeAgo } from '../../utils/format';
 import './index.css';
 
@@ -379,7 +380,7 @@ export default function Messages() {
                 {isOnline(activeConversation) && <span className="online-dot" />}
               </div>
               <div className="chat-header-info">
-                <strong>{activeConversation.otherUser.fullName}</strong>
+                <strong>{activeConversation.otherUser.fullName} <VerifiedBadge show={activeConversation.otherUser.isVerified} /></strong>
                 <span>
                   {presenceText(activeConversation)}
                   {' · '}

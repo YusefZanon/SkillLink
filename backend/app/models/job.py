@@ -11,11 +11,13 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.user import Skill, User
 
-JOB_STATUSES = ("open", "in_progress", "completed", "closed")
+# pending: waiting for an administrator; rejected: not approved.
+JOB_STATUSES = ("pending", "open", "in_progress", "completed", "closed", "rejected")
 WORK_TYPES = ("Remote", "Hybrid", "Onsite")
 PAYMENT_TYPES = ("fixed", "hourly")
 EXPERIENCE_LEVELS = ("Entry Level", "Intermediate", "Expert")
-APPLICATION_STATUSES = ("under_review", "shortlisted", "accepted", "rejected", "withdrawn")
+# cancelled: the client accepted someone else.
+APPLICATION_STATUSES = ("under_review", "shortlisted", "accepted", "rejected", "withdrawn", "cancelled")
 
 job_skills = Table(
     "job_skills",
@@ -28,7 +30,8 @@ job_skills = Table(
 class Job(Base):
     __tablename__ = "jobs"
     __table_args__ = (
-        CheckConstraint("status IN ('open','in_progress','completed','closed')", name="status_valid"),
+        CheckConstraint("status IN ('pending','open','in_progress','completed','closed','rejected')",
+                        name="status_valid"),
         CheckConstraint("work_type IN ('Remote','Hybrid','Onsite')", name="work_type_valid"),
         CheckConstraint("payment_type IN ('fixed','hourly')", name="payment_type_valid"),
         CheckConstraint("budget_min >= 0 AND budget_max >= budget_min", name="budget_valid"),
@@ -48,7 +51,9 @@ class Job(Base):
     payment_type: Mapped[str] = mapped_column(String(20), default="fixed")
     experience_level: Mapped[str] = mapped_column(String(30), default="Intermediate")
     tokens_required: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(String(20), default="open", server_default="open")
+    status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
+    # Why an administrator did not approve the job.
+    review_note: Mapped[str] = mapped_column(Text, default="", server_default="")
     featured: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     deadline: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -65,7 +70,7 @@ class Application(Base):
     __table_args__ = (
         UniqueConstraint("job_id", "freelancer_id", name="uq_applications_job_freelancer"),
         CheckConstraint(
-            "status IN ('under_review','shortlisted','accepted','rejected','withdrawn')",
+            "status IN ('under_review','shortlisted','accepted','rejected','withdrawn','cancelled')",
             name="status_valid",
         ),
     )

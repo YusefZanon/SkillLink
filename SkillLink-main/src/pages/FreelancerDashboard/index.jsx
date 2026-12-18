@@ -22,11 +22,14 @@ import {
 import { useStore } from '../../context/StoreContext';
 import ApplyDialog from '../../components/jobs/ApplyDialog';
 import { api } from '../../services/api';
-import { CATEGORIES, mapJob } from '../../utils/format';
+import { usePlatformRules } from '../../services/rules';
+import VerifiedBadge from '../../components/VerifiedBadge';
+import { mapJob } from '../../utils/format';
 import './index.css';
 
 export default function FreelancerDashboard() {
   const navigate = useNavigate();
+  const { categories } = usePlatformRules();
   const {
     user,
     applications,
@@ -189,7 +192,7 @@ export default function FreelancerDashboard() {
                 aria-label="Filter jobs by category"
               >
                 <option value="All">All categories</option>
-                {CATEGORIES.map((category) => (
+                {categories.map((category) => (
                   <option key={category} value={category}>{category}</option>
                 ))}
               </select>
@@ -218,7 +221,7 @@ export default function FreelancerDashboard() {
                         <div className="job-card-topline">
                           <div>
                             <h3>{job.title}</h3>
-                            <span className="job-company-name">{job.company}</span>
+                            <span className="job-company-name">{job.company} <VerifiedBadge show={job.clientVerified} /></span>
                           </div>
 
                           <button

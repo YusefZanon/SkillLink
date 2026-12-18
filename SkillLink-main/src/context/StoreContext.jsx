@@ -51,8 +51,8 @@ export function StoreProvider({ children }) {
 
   const refreshAll = useCallback(() => {
     if (status !== 'authenticated' || role === 'admin') return Promise.resolve();
-    const tasks = [loadNotifications(), loadActivities()];
-    if (role === 'freelancer') tasks.push(loadApplications(), loadSavedJobs(), loadTransactions());
+    const tasks = [loadNotifications(), loadActivities(), loadTransactions()];
+    if (role === 'freelancer') tasks.push(loadApplications(), loadSavedJobs());
     return Promise.allSettled(tasks);
   }, [status, role, loadNotifications, loadActivities, loadApplications, loadSavedJobs, loadTransactions]);
 
@@ -64,8 +64,8 @@ export function StoreProvider({ children }) {
   // Live updates: a new notification usually means balances or statuses changed too.
   useEffect(() => subscribe((event) => {
     if (event.type !== 'notification.new') return;
-    const tasks = [loadNotifications(), loadActivities()];
-    if (role === 'freelancer') tasks.push(loadApplications(), loadTransactions(), reloadUser());
+    const tasks = [loadNotifications(), loadActivities(), loadTransactions(), reloadUser()];
+    if (role === 'freelancer') tasks.push(loadApplications());
     Promise.allSettled(tasks);
   }), [subscribe, role, loadNotifications, loadActivities, loadApplications, loadTransactions, reloadUser]);
 
@@ -115,6 +115,12 @@ export function StoreProvider({ children }) {
     }
   }, [reloadUser, loadTransactions, loadActivities, loadNotifications]);
 
+  /** After the AI Assistant charged for an answer. */
+  const refreshTokens = useCallback(
+    () => Promise.allSettled([reloadUser(), loadTransactions()]),
+    [reloadUser, loadTransactions],
+  );
+
   const updateProfile = useCallback(async (data) => {
     try {
       await api.put('/users/me/profile', data);
@@ -150,6 +156,7 @@ export function StoreProvider({ children }) {
     toggleSavedJob,
     withdrawApplication,
     purchaseTokens,
+    refreshTokens,
     updateProfile,
     markNotificationRead,
     markAllNotificationsRead,

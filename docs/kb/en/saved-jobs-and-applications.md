@@ -22,7 +22,8 @@ All saved jobs are listed in **Saved Jobs** in the sidebar. From there you can s
 - **Shortlisted**: the client is interested and is considering you. This is a good moment to send a message.
 - **Accepted**: the client chose you for the job. The job moves to In Progress.
 - **Rejected**: the client did not select you this time. Tokens are not refunded.
-- **Withdrawn**: you cancelled your application.
+- **Cancelled**: the client accepted another freelancer, so your application was closed automatically. Tokens are not refunded.
+- **Withdrawn**: you took back your application.
 
 You receive a notification every time the status of one of your applications changes.
 

@@ -15,8 +15,10 @@ import Messages from './pages/messages';
 import AIAssistant from './pages/AIAssistant';
 import Settings from './pages/Settings';
 import ClientDashboard from './pages/ClientDashboard';
+import Legal from './pages/Legal';
 import Applicants from './pages/Applicants';
 import AdminOverview from './pages/Admin/Overview';
+import AdminJobs from './pages/Admin/Jobs';
 import AdminUsers from './pages/Admin/Users';
 import AdminKnowledgeBase from './pages/Admin/KnowledgeBase';
 
@@ -26,6 +28,8 @@ export default function App() {
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
       <Route path="/signup" element={<PublicOnly><SignUp /></PublicOnly>} />
+      <Route path="/terms" element={<Legal page="terms" />} />
+      <Route path="/privacy" element={<Legal page="privacy" />} />
 
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route element={<RequireRole roles={['freelancer']} />}>
@@ -34,7 +38,6 @@ export default function App() {
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/applications" element={<Applications />} />
           <Route path="/saved-jobs" element={<SavedJobs />} />
-          <Route path="/tokens" element={<Tokens />} />
         </Route>
 
         <Route element={<RequireRole roles={['client']} />}>
@@ -44,10 +47,12 @@ export default function App() {
 
         <Route element={<RequireRole roles={['freelancer', 'client']} />}>
           <Route path="/messages" element={<Messages />} />
+          <Route path="/tokens" element={<Tokens />} />
         </Route>
 
         <Route element={<RequireRole roles={['admin']} />}>
           <Route path="/admin" element={<AdminOverview />} />
+          <Route path="/admin/jobs" element={<AdminJobs />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/knowledge-base" element={<AdminKnowledgeBase />} />
         </Route>

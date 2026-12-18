@@ -1,5 +1,7 @@
 # Assistant evaluation report (step 7)
 
+> **Out of date:** this run used the old token prices (5, 10 or 15 per application). Run `tests.rag_eval` again for the current guide.
+
 Generated 2026-12-15 22:03 UTC · LLM `qwen3.5:4b` · embeddings `bge-m3` · relevance threshold 0.45 · top-k 5
 
 ## 1. Retrieval: right section in the top 5

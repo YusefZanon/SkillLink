@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import Field
+from pydantic import Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,9 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import require_admin
 from app.db.session import get_db
 from app.models import AiChatMessage, Application, Job, KbChunk, KbDocument, Message, User
-from app.schemas.common import CamelModel, Page
+from app.schemas.common import CamelModel, Page, strip_text
+from app.schemas.job import JobOut
 from app.services import kb_indexing, llm
-from app.services.auth import revoke_all_refresh_tokens
+from app.services.applications import close_job
+from app.services.auth import end_all_sessions
+from app.services.events import commit_and_push, notify, record_activity
+from app.services.jobs import get_job_or_404, job_to_out, jobs_to_out
 from app.services.realtime import manager
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -36,13 +40,21 @@ class AdminUserOut(CamelModel):
     full_name: str
     role: str
     is_active: bool
+    is_verified: bool
     token_balance: int
     created_at: datetime
     last_seen_at: datetime | None
 
 
 class UserStatusIn(CamelModel):
-    is_active: bool
+    is_active: bool | None = None
+    is_verified: bool | None = None
+
+
+class JobReviewIn(CamelModel):
+    reason: str = Field(min_length=5, max_length=500)
+
+    _strip = field_validator("reason", mode="before")(strip_text)
 
 
 class KbDocumentOut(CamelModel):
@@ -99,6 +111,7 @@ async def list_users(
     q: str | None = Query(default=None, max_length=100),
     role: Literal["freelancer", "client", "admin"] | None = None,
     is_active: bool | None = Query(default=None, alias="isActive"),
+    is_verified: bool | None = Query(default=None, alias="isVerified"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100, alias="pageSize"),
     db: AsyncSession = Depends(get_db),
@@ -111,6 +124,8 @@ async def list_users(
         conditions.append(User.role == role)
     if is_active is not None:
         conditions.append(User.is_active.is_(is_active))
+    if is_verified is not None:
+        conditions.append(User.is_verified.is_(is_verified))
     total = await db.scalar(select(func.count()).select_from(User).where(*conditions))
     rows = (await db.scalars(
         select(User).where(*conditions).order_by(User.created_at.desc(), User.id)
@@ -125,15 +140,78 @@ async def set_user_status(user_id: uuid.UUID, data: UserStatusIn, admin: User = 
     user = await db.get(User, user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found.")
-    if user.id == admin.id:
+    if user.id == admin.id and data.is_active is not None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot suspend your own account.")
-    user.is_active = data.is_active
-    if not data.is_active:
-        await revoke_all_refresh_tokens(db, user.id)
-    await db.commit()
-    if not data.is_active:
+    if data.is_verified is not None and user.role == "admin":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only freelancers and clients can be verified.")
+
+    if data.is_verified is not None and data.is_verified != user.is_verified:
+        user.is_verified = data.is_verified
+        if data.is_verified:
+            notify(db, user.id, "Your account is verified",
+                   "The SkillLink team verified your account. Other users now see a Verified badge next to your name.",
+                   "/profile" if user.role == "freelancer" else "/settings")
+    if data.is_active is not None:
+        user.is_active = data.is_active
+        if not data.is_active:
+            await end_all_sessions(db, user)
+    await commit_and_push(db)
+    if data.is_active is False:
         await manager.close_user(user.id)
     return AdminUserOut.model_validate(user)
+
+
+# ---- Job approval ----
+
+@router.get("/jobs", response_model=Page[JobOut])
+async def list_jobs(
+    job_status: Literal["pending", "open", "in_progress", "completed", "closed", "rejected"] = Query(
+        default="pending", alias="status"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100, alias="pageSize"),
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """Jobs waiting for approval come oldest first, so nobody waits longer than needed."""
+    total = await db.scalar(select(func.count()).select_from(Job).where(Job.status == job_status))
+    order = Job.created_at.asc() if job_status == "pending" else Job.created_at.desc()
+    jobs = (await db.scalars(
+        select(Job).where(Job.status == job_status).order_by(order, Job.id)
+        .offset((page - 1) * page_size).limit(page_size)
+    )).all()
+    return Page(items=await jobs_to_out(db, list(jobs), admin), total=total, page=page, page_size=page_size)
+
+
+async def _waiting_job(db: AsyncSession, job_id: uuid.UUID) -> Job:
+    job = await get_job_or_404(db, job_id, lock=True)
+    if job.status != "pending":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This job is not waiting for approval.")
+    return job
+
+
+@router.post("/jobs/{job_id}/approve", response_model=JobOut)
+async def approve_job(job_id: uuid.UUID, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    job = await _waiting_job(db, job_id)
+    job.status = "open"
+    job.review_note = ""
+    notify(db, job.client_id, "Project approved",
+           f"\"{job.title}\" is now open and visible to freelancers.", "/client-dashboard")
+    record_activity(db, job.client_id, "published", "Project published", job.title)
+    await commit_and_push(db)
+    return await job_to_out(db, await get_job_or_404(db, job.id), admin)
+
+
+@router.post("/jobs/{job_id}/reject", response_model=JobOut)
+async def reject_job(job_id: uuid.UUID, data: JobReviewIn, admin: User = Depends(require_admin),
+                     db: AsyncSession = Depends(get_db)):
+    job = await _waiting_job(db, job_id)
+    # An edited job can already have applicants; they get their tokens back.
+    await close_job(db, job, "rejected", "not approved by the SkillLink team")
+    job.review_note = data.reason
+    notify(db, job.client_id, "Project not approved",
+           f"\"{job.title}\" was not approved: {data.reason} You can edit it and send it again.", "/client-dashboard")
+    await commit_and_push(db)
+    return await job_to_out(db, await get_job_or_404(db, job.id), admin)
 
 
 # ---- Knowledge base ----

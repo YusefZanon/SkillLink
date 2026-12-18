@@ -1,7 +1,8 @@
 import uuid
+from datetime import date
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Application, Conversation, Job, SavedJob, User
@@ -9,6 +10,24 @@ from app.schemas.job import ApplicantOut, ApplicationOut, JobOut
 from app.services.users import to_public_user
 
 ACTIVE_APPLICATION_STATUSES = ("under_review", "shortlisted", "accepted")
+
+
+def open_job_conditions() -> list:
+    """What freelancers can see and apply to: approved, not past the deadline, client not suspended."""
+    return [
+        Job.status == "open",
+        or_(Job.deadline.is_(None), Job.deadline >= date.today()),
+        Job.client_id.in_(select(User.id).where(User.is_active.is_(True))),
+    ]
+
+
+def why_not_accepting(job: Job) -> str | None:
+    """The same rules as open_job_conditions for one loaded job. None means it accepts applications."""
+    if job.status != "open" or not job.client.is_active:
+        return "This job is no longer accepting applications."
+    if job.deadline is not None and job.deadline < date.today():
+        return "The deadline for this job has passed."
+    return None
 
 
 def budget_label(job: Job) -> str:
@@ -66,6 +85,9 @@ async def jobs_to_out(db: AsyncSession, jobs: list[Job], viewer: User | None) ->
             skills=[s.name for s in j.skills],
             company=company_name(j.client),
             client_name=j.client.full_name,
+            client_verified=j.client.is_verified,
+            accepts_applications=why_not_accepting(j) is None,
+            review_note=j.review_note if viewer and (viewer.id == j.client_id or viewer.role == "admin") else "",
             applicants_count=counts.get(j.id, 0),
             is_saved=j.id in saved,
             my_application_status=my_status.get(j.id),
@@ -78,15 +100,28 @@ async def job_to_out(db: AsyncSession, job: Job, viewer: User | None) -> JobOut:
     return (await jobs_to_out(db, [job], viewer))[0]
 
 
-async def get_job_or_404(db: AsyncSession, job_id: uuid.UUID) -> Job:
-    job = await db.get(Job, job_id, populate_existing=True)
+async def get_job_or_404(db: AsyncSession, job_id: uuid.UUID, lock: bool = False) -> Job:
+    job = await db.get(Job, job_id, populate_existing=True, with_for_update=True if lock else None)
     if job is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Job not found.")
     return job
 
 
-async def get_owned_job(db: AsyncSession, job_id: uuid.UUID, client: User) -> Job:
+async def get_visible_job(db: AsyncSession, job_id: uuid.UUID, viewer: User) -> Job:
+    """Jobs that are not open are only visible to their owner, administrators and people who applied."""
     job = await get_job_or_404(db, job_id)
+    if why_not_accepting(job) is None or viewer.role == "admin" or job.client_id == viewer.id:
+        return job
+    applied = await db.scalar(
+        select(Application.id).where(Application.job_id == job_id, Application.freelancer_id == viewer.id)
+    )
+    if not applied:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Job not found.")
+    return job
+
+
+async def get_owned_job(db: AsyncSession, job_id: uuid.UUID, client: User, lock: bool = False) -> Job:
+    job = await get_job_or_404(db, job_id, lock)
     if job.client_id != client.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only manage your own jobs.")
     return job

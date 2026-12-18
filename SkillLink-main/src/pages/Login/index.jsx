@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { homePathFor, useAuth } from '../../context/AuthContext';
+import { usePlatformRules } from '../../services/rules';
 import {
   Eye,
   EyeOff,
   ArrowRight,
   Coins,
-  Star,
+  ShieldCheck,
   Zap
 } from 'lucide-react';
 import './index.css';
@@ -15,6 +16,7 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
+  const rules = usePlatformRules();
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [email, setEmail] = useState('');
@@ -81,29 +83,31 @@ export default function Login() {
 
               <div className="intro-feature">
                 <div className="feature-icon"><Zap size={19} /></div>
-                <p><strong>AI-powered tools</strong> — optimize your profile and proposals automatically</p>
+                <p><strong>AI Assistant</strong> — answers your questions about SkillLink in English and Arabic</p>
               </div>
 
               <div className="intro-feature">
-                <div className="feature-icon"><Star size={19} /></div>
-                <p><strong>Top clients</strong> — work with verified businesses across Egypt and MENA</p>
+                <div className="feature-icon"><ShieldCheck size={19} /></div>
+                <p><strong>Checked projects</strong> — every project is approved before freelancers see it</p>
               </div>
             </div>
 
-            <div className="intro-stats">
-              <div className="intro-stat">
-                <strong>12K+</strong>
-                <span>Freelancers</span>
+            {rules.welcomeBonus !== null && (
+              <div className="intro-stats">
+                <div className="intro-stat">
+                  <strong>{rules.welcomeBonus}</strong>
+                  <span>Free tokens at sign-up</span>
+                </div>
+                <div className="intro-stat">
+                  <strong>{rules.applicationCost}</strong>
+                  <span>Tokens per application</span>
+                </div>
+                <div className="intro-stat">
+                  <strong>0</strong>
+                  <span>Cost to post a project</span>
+                </div>
               </div>
-              <div className="intro-stat">
-                <strong>3.2K</strong>
-                <span>Open jobs</span>
-              </div>
-              <div className="intro-stat">
-                <strong>4.9★</strong>
-                <span>Avg. rating</span>
-              </div>
-            </div>
+            )}
           </div>
         </section>
 
@@ -114,23 +118,6 @@ export default function Login() {
               <p>
                 Don't have an account? <Link to="/signup">Sign up free <ArrowRight size={13} /></Link>
               </p>
-            </div>
-
-            <div className="social-login">
-              <button type="button" onClick={() => setError('Google login is not available yet. Please use your email.')}>
-                <span className="google-symbol">G</span>
-                Google
-              </button>
-              <button type="button" onClick={() => setError('LinkedIn login is not available yet. Please use your email.')}>
-                <span className="linkedin-symbol">in</span>
-                LinkedIn
-              </button>
-            </div>
-
-            <div className="login-divider">
-              <span />
-              <p>or continue with email</p>
-              <span />
             </div>
 
             <form className="login-form" onSubmit={handleSubmit}>
@@ -173,7 +160,7 @@ export default function Login() {
                   />
                   <span>Remember me</span>
                 </label>
-                <button type="button" className="login-forgot" onClick={() => setError('To reset your password, contact support@skilllink.example.')}>Forgot password?</button>
+                <button type="button" className="login-forgot" onClick={() => setError(`To reset your password, contact ${rules.supportEmail || 'support'}.`)}>Forgot password?</button>
               </div>
 
               {error && <p className="form-error login-error" role="alert">{error}</p>}
@@ -185,8 +172,8 @@ export default function Login() {
 
             <p className="login-terms">
               Protected by SkillLink security. By logging in you agree to our
-              <a href="/terms"> Terms</a> and
-              <a href="/privacy"> Privacy Policy</a>
+              <Link to="/terms"> Terms</Link> and
+              <Link to="/privacy"> Privacy Policy</Link>
             </p>
           </div>
         </section>

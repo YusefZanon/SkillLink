@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bot, Maximize2, MessageCircle, Plus, Send, Square, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { usePlatformRules } from '../../services/rules';
 import AssistantMessages from './AssistantMessages';
 import useAssistantChat from './useAssistantChat';
 import { quickActionsFor, welcomeText } from './prompts';
@@ -10,6 +11,7 @@ import './ChatWidget.css';
 /** Floating assistant chat available on every page (except the full AI Assistant page). */
 export default function ChatWidget() {
   const { user } = useAuth();
+  const { assistantCost } = usePlatformRules();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const chat = useAssistantChat();
@@ -28,7 +30,10 @@ export default function ChatWidget() {
             <div className="chat-widget-avatar"><Bot size={19} /></div>
             <div className="chat-widget-title">
               <strong>SkillLink Assistant</strong>
-              <span>Answers from the user guide</span>
+              <span>
+                Answers from the user guide
+                {user?.role !== 'admin' && assistantCost !== null && ` · ${assistantCost} tokens each`}
+              </span>
             </div>
             <button type="button" onClick={chat.newChat} title="New chat" aria-label="New chat">
               <Plus size={17} />

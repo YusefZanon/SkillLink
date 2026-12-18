@@ -6,32 +6,28 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env (see .env.example)}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/db-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      # -h: while the database is first created, only the local socket answers; wait for the real start.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 20
 
+  # The AI model server. It runs on the processor here; docker-compose.gpu.yml adds an NVIDIA GPU.
+  # The site does not wait for it: without it, only the AI Assistant is unavailable.
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:${OLLAMA_VERSION:-latest}
     restart: unless-stopped
     volumes:
       - ollama:/root/.ollama
     environment:
       OLLAMA_KEEP_ALIVE: 30m
       OLLAMA_NUM_PARALLEL: 2
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 10s
@@ -40,31 +36,32 @@ services:
 
   # One-off job: pulls the chat and embedding models into the ollama volume.
   ollama-init:
-    image: ollama/ollama:latest
+    image: ollama/ollama:${OLLAMA_VERSION:-latest}
     depends_on:
       ollama:
         condition: service_healthy
     environment:
       OLLAMA_HOST: http://ollama:11434
     entrypoint: ["/bin/sh", "-c"]
-    command: ["ollama pull ${LLM_MODEL} && ollama pull ${EMBED_MODEL}"]
+    command: ["ollama pull ${LLM_MODEL:-qwen3.5:4b} && ollama pull ${EMBED_MODEL:-bge-m3}"]
     restart: "no"
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      target: app
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}_test
+      POSTGRES_HOST: db
+      JWT_SECRET: ${JWT_SECRET:?set it in .env (see .env.example)}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set it in .env (see .env.example)}
       KB_DIR: /app/kb
     volumes:
       - ./docs/kb:/app/kb:ro
     depends_on:
       db:
         condition: service_healthy
-      ollama-init:
-        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/health', timeout=5).status == 200 else 1)"]
       interval: 10s
@@ -79,6 +76,21 @@ services:
       - "${APP_PORT:-8080}:80"
     depends_on:
       backend:
+        condition: service_healthy
+
+  # Runs the backend tests: docker compose run --rm tests
+  tests:
+    profiles: ["tests"]
+    build:
+      context: ./backend
+      target: test
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    volumes:
+      - ./docs/kb:/app/kb:ro
+    depends_on:
+      db:
         condition: service_healthy
 
 volumes:

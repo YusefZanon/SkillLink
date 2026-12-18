@@ -25,6 +25,7 @@ const MENUS = {
     section: 'CLIENT WORKSPACE',
     items: [
       { title: 'Dashboard', path: '/client-dashboard', icon: LayoutDashboard },
+      { title: 'Token Store', path: '/tokens', icon: Coins },
       { title: 'Messages', path: '/messages', icon: MessageCircle, badge: 'messages' },
       { title: 'AI Assistant', path: '/ai-assistant', icon: Bot },
     ],
@@ -33,6 +34,7 @@ const MENUS = {
     section: 'ADMINISTRATION',
     items: [
       { title: 'Overview', path: '/admin', icon: LayoutDashboard, end: true },
+      { title: 'Project Approval', path: '/admin/jobs', icon: BriefcaseBusiness },
       { title: 'Users', path: '/admin/users', icon: Users },
       { title: 'Knowledge Base', path: '/admin/knowledge-base', icon: BookOpen },
       { title: 'AI Assistant', path: '/ai-assistant', icon: Bot },

@@ -24,6 +24,7 @@ class OtherUserOut(CamelModel):
     avatar: str
     role: str
     subtitle: str
+    is_verified: bool = False
     online: bool
     last_seen_at: datetime | None
 

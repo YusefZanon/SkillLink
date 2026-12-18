@@ -14,8 +14,8 @@ class LLMError(RuntimeError):
     pass
 
 
-def _client(timeout: float = 120.0) -> httpx.AsyncClient:
-    return httpx.AsyncClient(base_url=settings.ollama_url, timeout=httpx.Timeout(timeout, connect=10.0))
+def _client(timeout: float = 120.0, connect: float = 10.0) -> httpx.AsyncClient:
+    return httpx.AsyncClient(base_url=settings.ollama_url, timeout=httpx.Timeout(timeout, connect=connect))
 
 
 async def embed(texts: list[str]) -> list[list[float]]:
@@ -78,7 +78,8 @@ async def chat_stream(messages: list[dict], temperature: float = 0.2) -> AsyncIt
 
 
 async def list_models() -> list[str]:
-    async with _client(timeout=5.0) as client:
+    # Short: the container health check waits for this answer, and the site must run without the AI.
+    async with _client(timeout=3.0, connect=1.0) as client:
         response = await client.get("/api/tags")
     response.raise_for_status()
     return [m.get("name", "") for m in response.json().get("models", [])]

@@ -115,6 +115,7 @@ async def conversation_summaries(db: AsyncSession, user: User, conversation_ids:
                 "role": other.role,
                 "subtitle": (company_name(other) if other.role == "client"
                              else (other.freelancer_profile.title if other.freelancer_profile else "")),
+                "is_verified": other.is_verified,
                 "online": manager.is_online(other.id),
                 "last_seen_at": other.last_seen_at,
             },

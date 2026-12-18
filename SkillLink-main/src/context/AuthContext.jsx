@@ -1,8 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, refreshSession, setAccessToken, setSessionExpiredHandler } from '../services/api';
+import {
+  api, isSessionOver, refreshSession, setAccessToken, setSessionExpiredHandler, withSessionLock,
+} from '../services/api';
 import { mapUser } from '../utils/format';
 
 const AuthContext = createContext(null);
+const RETRY_MS = 5000;
 
 export function homePathFor(role) {
   if (role === 'client') return '/client-dashboard';
@@ -13,6 +16,7 @@ export function homePathFor(role) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   // 'loading' while the saved session is being restored, then 'authenticated' or 'anonymous'.
+  // 'unreachable' while the server does not answer: the login may still be valid, so keep trying.
   const [status, setStatus] = useState('loading');
 
   const applySession = useCallback((data) => {
@@ -28,10 +32,24 @@ export function AuthProvider({ children }) {
     setStatus('anonymous');
   }, []);
 
+  const restoreSession = useCallback(
+    () => refreshSession().then(applySession).catch((error) => {
+      if (isSessionOver(error)) clearSession();
+      else setStatus('unreachable');
+    }),
+    [applySession, clearSession],
+  );
+
   useEffect(() => {
     setSessionExpiredHandler(clearSession);
-    refreshSession().then(applySession).catch(clearSession);
-  }, [applySession, clearSession]);
+    restoreSession();
+  }, [clearSession, restoreSession]);
+
+  useEffect(() => {
+    if (status !== 'unreachable') return undefined;
+    const timer = window.setInterval(restoreSession, RETRY_MS);
+    return () => window.clearInterval(timer);
+  }, [status, restoreSession]);
 
   const login = useCallback(
     async (email, password, rememberMe) =>
@@ -52,6 +70,16 @@ export function AuthProvider({ children }) {
     }
   }, [clearSession]);
 
+  /** Other devices are logged out; this one continues with the new token from the answer. */
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    await refreshSession();
+    return withSessionLock(async () => {
+      const result = await api.post('/auth/change-password', { currentPassword, newPassword }, { retry: false });
+      setAccessToken(result.accessToken);
+      return result.message;
+    });
+  }, []);
+
   const reloadUser = useCallback(async () => {
     const fresh = await api.get('/auth/me');
     setUser(mapUser(fresh));
@@ -59,8 +87,11 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, login, register, logout, reloadUser, setUser, forceLogout: clearSession }),
-    [user, status, login, register, logout, reloadUser, clearSession],
+    () => ({
+      user, status, login, register, logout, changePassword, reloadUser, setUser, restoreSession,
+      forceLogout: clearSession,
+    }),
+    [user, status, login, register, logout, changePassword, reloadUser, restoreSession, clearSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

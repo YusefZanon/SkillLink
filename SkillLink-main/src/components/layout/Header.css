@@ -123,7 +123,18 @@
   }
 }
 
+/* Room for the menu button, which floats over the header on small screens. */
+@media (max-width: 768px) {
+  .header-title {
+    padding-inline-start: 46px;
+  }
+}
+
 @media (max-width: 520px) {
+  .header-title h2 {
+    font-size: 18px;
+  }
+
   .header-title p {
     display: none;
   }

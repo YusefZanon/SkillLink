@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { api, getAccessToken, refreshSession } from '../services/api';
+import { api, getAccessToken, isSessionOver, refreshSession, socketUrl } from '../services/api';
+import { showDesktopNotification } from '../utils/desktopNotifications';
 import { useAuth } from './AuthContext';
 
 const RealtimeContext = createContext(null);
@@ -34,10 +35,7 @@ export function RealtimeProvider({ children }) {
     let pingTimer;
 
     const connect = () => {
-      const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-      const socket = new WebSocket(
-        `${protocol}://${window.location.host}/ws?token=${encodeURIComponent(getAccessToken() || '')}`,
-      );
+      const socket = new WebSocket(`${socketUrl()}?token=${encodeURIComponent(getAccessToken() || '')}`);
       socketRef.current = socket;
 
       socket.onmessage = (message) => {
@@ -55,6 +53,8 @@ export function RealtimeProvider({ children }) {
           setPresence((current) => ({ ...current, [event.userId]: event.online }));
         } else if (event.type === 'message.new' && event.message.senderId !== userId) {
           setUnreadMessages((count) => count + 1);
+        } else if (event.type === 'notification.new') {
+          showDesktopNotification(event.notification);
         }
         listeners.current.forEach((listener) => listener(event));
       };
@@ -67,10 +67,14 @@ export function RealtimeProvider({ children }) {
           // Token expired or account suspended: try to refresh, otherwise log out.
           try {
             await refreshSession();
-          } catch {
-            forceLogout();
-            return;
+          } catch (error) {
+            if (isSessionOver(error)) {
+              forceLogout();
+              return;
+            }
+            // The server is not answering: keep the login and try again below.
           }
+          if (stopped) return;
         }
         const delay = Math.min(1000 * 2 ** attempt, 15000);
         attempt += 1;

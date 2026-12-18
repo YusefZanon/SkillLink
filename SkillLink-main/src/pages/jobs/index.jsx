@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Search, SlidersHorizontal, Clock, Briefcase,
@@ -7,16 +7,20 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import ApplyDialog from '../../components/jobs/ApplyDialog';
+import VerifiedBadge from '../../components/VerifiedBadge';
 import { api } from '../../services/api';
-import { CATEGORIES, formatDate, mapJob } from '../../utils/format';
+import { usePlatformRules } from '../../services/rules';
+import { formatDate, mapJob } from '../../utils/format';
 import './index.css';
 
-const categories = ['All Categories', ...CATEGORIES];
+const PAGE_SIZE = 20;
 const jobTypes = ['All Types', 'Remote', 'Hybrid', 'Onsite'];
 
 export default function Jobs() {
   const { user, savedJobs = [], applications = [], toggleSavedJob } = useStore();
   const [searchParams] = useSearchParams();
+  const rules = usePlatformRules();
+  const categories = ['All Categories', ...rules.categories];
 
   const [search, setSearch] = useState(searchParams.get('q') || '');
   const [debouncedSearch, setDebouncedSearch] = useState(search);
@@ -26,7 +30,8 @@ export default function Jobs() {
   const [selectedJob, setSelectedJob] = useState(null);
   const [applyJob, setApplyJob] = useState(null);
   const [toast, setToast] = useState('');
-  const [result, setResult] = useState({ items: [], total: 0, loading: true, error: '' });
+  const [result, setResult] = useState({ items: [], total: 0, page: 1, filters: null, loading: true, error: '' });
+  const [loadingMore, setLoadingMore] = useState(false);
 
   // A new search from the header (?q=...) while this page is open replaces the search box.
   const urlQuery = searchParams.get('q') || '';
@@ -41,25 +46,31 @@ export default function Jobs() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  const filters = useMemo(() => ({
+    q: debouncedSearch.trim(),
+    category: category === 'All Categories' ? '' : category,
+    workType: jobType === 'All Types' ? '' : jobType,
+    sort,
+    pageSize: PAGE_SIZE,
+  }), [debouncedSearch, category, jobType, sort]);
+
   useEffect(() => {
     let cancelled = false;
-    api.get('/jobs', {
-      q: debouncedSearch.trim(),
-      category: category === 'All Categories' ? '' : category,
-      workType: jobType === 'All Types' ? '' : jobType,
-      sort,
-      pageSize: 100,
-    })
+    api.get('/jobs', filters)
       .then((data) => {
-        if (!cancelled) setResult({ items: data.items.map(mapJob), total: data.total, loading: false, error: '' });
+        if (!cancelled) {
+          setResult({ items: data.items.map(mapJob), total: data.total, page: 1, filters, loading: false, error: '' });
+        }
       })
       .catch((error) => {
-        if (!cancelled) setResult({ items: [], total: 0, loading: false, error: error.message });
+        if (!cancelled) {
+          setResult({ items: [], total: 0, page: 1, filters, loading: false, error: error.message });
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, category, jobType, sort, applications.length]);
+  }, [filters]);
 
   const filteredJobs = result.items;
 
@@ -70,6 +81,23 @@ export default function Jobs() {
     setToast(message);
     window.clearTimeout(showToast.timer);
     showToast.timer = window.setTimeout(() => setToast(''), 2800);
+  };
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const data = await api.get('/jobs', { ...filters, page: result.page + 1 });
+      setResult((current) => {
+        if (current.filters !== filters) return current; // the filters changed while loading
+        const known = new Set(current.items.map((job) => job.id));
+        const fresh = data.items.filter((job) => !known.has(job.id)).map(mapJob);
+        return { ...current, items: [...current.items, ...fresh], total: data.total, page: data.page };
+      });
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   const handleApply = (job) => {
@@ -143,7 +171,6 @@ export default function Jobs() {
               <option value="latest">Most Recent</option>
               <option value="budget_high">Highest Budget</option>
               <option value="budget_low">Lowest Budget</option>
-              <option value="tokens_low">Fewest Tokens</option>
             </select>
             <ChevronDown size={15} />
           </label>
@@ -155,7 +182,7 @@ export default function Jobs() {
           <h2>Available Jobs</h2>
           <p>{result.loading ? 'Loading jobs…' : `${result.total} opportunities found`}</p>
         </div>
-        <span className="jobs-results-count">{filteredJobs.length} Jobs</span>
+        <span className="jobs-results-count">{filteredJobs.length} shown</span>
       </div>
 
       {result.error && <div className="page-error">{result.error}</div>}
@@ -174,7 +201,7 @@ export default function Jobs() {
 
                 <div className="job-main-info">
                   <h3>{job.title}</h3>
-                  <p>{job.company}</p>
+                  <p>{job.company} <VerifiedBadge show={job.clientVerified} /></p>
                 </div>
 
                 <button
@@ -257,6 +284,14 @@ export default function Jobs() {
         )}
       </div>
 
+      {result.page * PAGE_SIZE < result.total && (
+        <div className="load-more">
+          <button type="button" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Loading…' : 'Load more'}
+          </button>
+        </div>
+      )}
+
       {selectedJob && (
         <div className="job-modal-overlay" onClick={() => setSelectedJob(null)}>
           <div className="job-details-modal" onClick={(e) => e.stopPropagation()}>
@@ -264,7 +299,7 @@ export default function Jobs() {
               <div>
                 <span className="jobs-eyebrow">JOB DETAILS</span>
                 <h2>{selectedJob.title}</h2>
-                <p>{selectedJob.company}</p>
+                <p>{selectedJob.company} <VerifiedBadge show={selectedJob.clientVerified} /></p>
               </div>
               <button onClick={() => setSelectedJob(null)} aria-label="Close">
                 <X size={21} />

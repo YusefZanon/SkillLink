@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -21,16 +22,30 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
+# Checked when the email is unknown, so the response time does not reveal which emails exist.
+UNKNOWN_USER_HASH = _hasher.hash(uuid.uuid4().hex)
+
+
+async def hash_password_async(password: str) -> str:
+    """Argon2 is slow on purpose: run it in a thread so other requests are not blocked."""
+    return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(password: str, password_hash: str) -> bool:
+    return await asyncio.to_thread(verify_password, password, password_hash)
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def create_access_token(user_id: uuid.UUID, role: str) -> str:
+def create_access_token(user_id: uuid.UUID, role: str, token_version: int = 0) -> str:
     now = _now()
     payload = {
         "sub": str(user_id),
         "role": role,
         "type": "access",
+        "ver": token_version,
         "iat": now,
         "exp": now + timedelta(minutes=settings.access_token_minutes),
     }

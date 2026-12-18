@@ -20,21 +20,30 @@ title: Posting and Managing Projects (Clients)
    - **Required skills** (up to 15)
    - **Deadline** (optional; it cannot be in the past)
    - **Project description** (at least 20 characters): explain the work, the deliverables and anything the freelancer needs to know
-4. Click **Publish Project**.
+4. Click **Send for Approval**.
 
-The project is published immediately with the status **Open** and appears in **Browse Jobs** for all freelancers.
+## Approval by the SkillLink team
 
-Posting projects is **free** for clients. The number of tokens a freelancer pays to apply is calculated automatically from your maximum budget: 5 tokens up to $300, 10 tokens from $301 to $800, and 15 tokens above $800.
+Every new project is checked by the SkillLink team before freelancers can see it. Its status is **Waiting for Approval** until then.
+
+- If it is approved, the status becomes **Open**, the project appears in **Browse Jobs**, and you receive a notification.
+- If it is not approved, the status becomes **Not Approved** and you can read the reason on your Dashboard. Edit the project to send it again.
+
+Posting projects is **free** for clients. Freelancers pay 5 tokens to apply, whatever your budget is.
 
 ## Your projects list
 
-Your **Dashboard** shows statistics (total projects, open projects, total proposals and projects in progress) and the **My Projects** list. You can search your projects and filter them by status: Open, In Progress, Completed or Closed.
+Your **Dashboard** shows statistics (total projects, open projects, total proposals and projects in progress) and the **My Projects** list. You can search your projects and filter them by status: Waiting for Approval, Open, In Progress, Completed, Closed or Not Approved.
 
 Each project shows its status, number of proposals (applications), budget and deadline.
 
 ## Editing a project
 
-Open the project menu (the **⋯** button) and choose **Edit project**. You can change the title, description, category, work type, budget, payment type, experience level, skills and deadline. Completed and closed projects cannot be edited. If you change the maximum budget, the token cost for new applicants is recalculated.
+Open the project menu (the **⋯** button) and choose **Edit project**. You can change the title, description, category, work type, budget, payment type, experience level, skills and deadline.
+
+- If you change the **title, description or category** of an open project, it goes back to **Waiting for Approval** and is hidden until it is approved again. Freelancers who already applied keep their applications.
+- Other changes, such as the budget or the deadline, take effect immediately.
+- A project can no longer be edited once you accept a freelancer.
 
 ## Deleting or closing a project
 
@@ -50,7 +59,11 @@ When the work is finished, open the project and click **Mark as completed**. Thi
 
 ## Project statuses
 
+- **Waiting for Approval**: the SkillLink team is checking the project. Only you can see it.
+- **Not Approved**: the project needs changes. Edit it to send it again.
 - **Open**: visible in Browse Jobs and accepting applications.
 - **In Progress**: you accepted a freelancer; no new applications.
 - **Completed**: you marked the work as finished.
 - **Closed**: you closed the project before hiring anyone.
+
+If an open project passes its **deadline**, it is hidden from Browse Jobs. Set a later deadline to show it again.

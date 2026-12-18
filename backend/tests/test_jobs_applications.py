@@ -17,7 +17,8 @@ async def test_client_job_crud_and_ownership(client):
                                json={"title": "Build a React admin dashboard", "budgetMax": 1200})
     assert updated.status_code == 200
     assert updated.json()["title"] == "Build a React admin dashboard"
-    assert updated.json()["tokensRequired"] == 15
+    assert updated.json()["tokensRequired"] == 5
+    assert updated.json()["status"] == "pending"  # a new title must be approved again
 
     forbidden = await client.put(f"/api/jobs/{job['id']}", headers=other["headers"], json={"title": "Hacked title"})
     assert forbidden.status_code == 403
@@ -45,12 +46,11 @@ async def test_job_validation(client):
     assert bad_category.status_code == 422
 
 
-async def test_token_tiers(client):
+async def test_every_application_costs_the_same(client):
     owner = await register(client, "client")
-    low = await create_job(client, owner["headers"], budgetMin=50, budgetMax=300)
-    mid = await create_job(client, owner["headers"], budgetMin=301, budgetMax=800)
-    high = await create_job(client, owner["headers"], budgetMin=500, budgetMax=801)
-    assert (low["tokensRequired"], mid["tokensRequired"], high["tokensRequired"]) == (5, 10, 15)
+    small = await create_job(client, owner["headers"], budgetMin=50, budgetMax=300)
+    large = await create_job(client, owner["headers"], budgetMin=500, budgetMax=5000)
+    assert (small["tokensRequired"], large["tokensRequired"]) == (5, 5)
 
 
 async def test_job_filters_sort_and_paging(client):
@@ -80,19 +80,19 @@ async def test_job_filters_sort_and_paging(client):
 async def test_apply_flow_tokens_notifications(client):
     owner = await register(client, "client")
     freelancer = await register(client, "freelancer", name="Ali Hassan")
-    job = await create_job(client, owner["headers"])  # costs 10 tokens
+    job = await create_job(client, owner["headers"])  # costs 5 tokens
 
     response = await client.post(f"/api/jobs/{job['id']}/apply", headers=freelancer["headers"],
                                  json={"coverLetter": "I can do this."})
     assert response.status_code == 201, response.text
     application = response.json()
     assert application["status"] == "under_review"
-    assert application["tokensSpent"] == 10
+    assert application["tokensSpent"] == 5
 
     me = (await client.get("/api/auth/me", headers=freelancer["headers"])).json()
-    assert me["tokenBalance"] == 40
+    assert me["tokenBalance"] == 35
     transactions = (await client.get("/api/tokens/transactions", headers=freelancer["headers"])).json()["items"]
-    assert transactions[0]["type"] == "spent" and transactions[0]["amount"] == -10
+    assert transactions[0]["type"] == "spent" and transactions[0]["amount"] == -5
 
     client_notes = (await client.get("/api/notifications", headers=owner["headers"])).json()
     assert any(n["title"] == "New application" for n in client_notes["items"])
@@ -110,13 +110,13 @@ async def test_apply_flow_tokens_notifications(client):
 async def test_apply_not_enough_tokens(client, db_engine):
     owner = await register(client, "client")
     freelancer = await register(client, "freelancer", email="poor@example.com")
-    job = await create_job(client, owner["headers"], budgetMax=2000)  # 15 tokens
+    job = await create_job(client, owner["headers"], budgetMax=2000)
     async with db_engine.begin() as conn:
-        await conn.execute(text("UPDATE users SET token_balance=14 WHERE email='poor@example.com'"))
+        await conn.execute(text("UPDATE users SET token_balance=4 WHERE email='poor@example.com'"))
     response = await client.post(f"/api/jobs/{job['id']}/apply", headers=freelancer["headers"])
     assert response.status_code == 402
     me = (await client.get("/api/auth/me", headers=freelancer["headers"])).json()
-    assert me["tokenBalance"] == 14
+    assert me["tokenBalance"] == 4
     apps = (await client.get("/api/applications/mine", headers=freelancer["headers"])).json()
     assert apps == []
 
@@ -124,9 +124,9 @@ async def test_apply_not_enough_tokens(client, db_engine):
 async def test_concurrent_applications_never_overspend(client, db_engine):
     owner = await register(client, "client")
     freelancer = await register(client, "freelancer", email="race@example.com")
-    jobs = [await create_job(client, owner["headers"], title=f"Concurrent job {i}") for i in range(5)]  # 10 each
+    jobs = [await create_job(client, owner["headers"], title=f"Concurrent job {i}") for i in range(5)]  # 5 each
     async with db_engine.begin() as conn:
-        await conn.execute(text("UPDATE users SET token_balance=25 WHERE email='race@example.com'"))
+        await conn.execute(text("UPDATE users SET token_balance=12 WHERE email='race@example.com'"))
 
     results = await asyncio.gather(*[
         client.post(f"/api/jobs/{job['id']}/apply", headers=freelancer["headers"]) for job in jobs
@@ -140,9 +140,9 @@ async def test_concurrent_applications_never_overspend(client, db_engine):
         ledger = await conn.scalar(text(
             "SELECT sum(amount) FROM token_transactions t JOIN users u ON u.id=t.user_id "
             "WHERE u.email='race@example.com' AND t.type='spent'"))
-    assert balance == 5
+    assert balance == 2
     assert count == 2
-    assert ledger == -20
+    assert ledger == -10
 
 
 async def test_withdraw_refund_rules(client):
@@ -157,7 +157,7 @@ async def test_withdraw_refund_rules(client):
     assert withdrawn.status_code == 200
     assert withdrawn.json()["status"] == "withdrawn"
     me = (await client.get("/api/auth/me", headers=freelancer["headers"])).json()
-    assert me["tokenBalance"] == 40  # 50 - 10 - 10 + 10
+    assert me["tokenBalance"] == 35  # 40 - 5 - 5 + 5
 
     await client.patch(f"/api/applications/{app_b['id']}/status", headers=owner["headers"],
                        json={"status": "shortlisted"})
@@ -184,15 +184,19 @@ async def test_status_transitions(client):
 
     job_now = (await client.get(f"/api/jobs/{job['id']}", headers=owner["headers"])).json()
     assert job_now["status"] == "in_progress"
-    assert (await set_status(a2["id"], "accepted")).status_code == 400  # job already taken
-    assert (await set_status(a2["id"], "rejected")).status_code == 200
+    # Accepting one applicant cancels the others.
+    mine = (await client.get("/api/applications/mine", headers=f2["headers"])).json()
+    assert [a["status"] for a in mine] == ["cancelled"]
+    notes2 = (await client.get("/api/notifications", headers=f2["headers"])).json()["items"]
+    assert "Application cancelled" in [n["title"] for n in notes2]
+    assert (await set_status(a2["id"], "accepted")).status_code == 400
 
     notes = (await client.get("/api/notifications", headers=f1["headers"])).json()["items"]
     titles = [n["title"] for n in notes]
     assert "You've been shortlisted" in titles and "Application accepted" in titles
-    # Rejection does not refund.
+    # Like a rejection, it does not refund.
     me2 = (await client.get("/api/auth/me", headers=f2["headers"])).json()
-    assert me2["tokenBalance"] == 40
+    assert me2["tokenBalance"] == 35
 
     completed = await client.post(f"/api/jobs/{job['id']}/complete", headers=owner["headers"])
     assert completed.status_code == 200 and completed.json()["status"] == "completed"
@@ -210,7 +214,7 @@ async def test_closing_job_refunds_pending(client):
     assert closed.status_code == 200
     assert "1 pending" in closed.json()["message"]
     me = (await client.get("/api/auth/me", headers=freelancer["headers"])).json()
-    assert me["tokenBalance"] == 50
+    assert me["tokenBalance"] == 40
     apply_closed = await client.post(f"/api/jobs/{job['id']}/apply", headers=freelancer["headers"])
     assert apply_closed.status_code in (400, 409)
 
@@ -236,7 +240,7 @@ async def test_demo_purchase(client):
     response = await client.post("/api/tokens/purchase", headers=account["headers"],
                                  json={"packageId": packages[0]["id"]})
     assert response.status_code == 200
-    assert response.json()["balance"] == 50 + packages[0]["tokens"]
+    assert response.json()["balance"] == 40 + packages[0]["tokens"]
     tx = (await client.get("/api/tokens/transactions", headers=account["headers"])).json()["items"][0]
     assert tx["type"] == "purchase"
     bad = await client.post("/api/tokens/purchase", headers=account["headers"], json={"packageId": "nope"})

@@ -6,23 +6,20 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../services/api';
+import {
+  desktopNotificationsOn, desktopNotificationsSupported, setDesktopNotifications,
+} from '../../utils/desktopNotifications';
+import VerifiedBadge from '../../components/VerifiedBadge';
 import './index.css';
 
 const SETTINGS_KEY = 'skilllink_settings';
 
-const defaultSettings = {
-  emailNotifications: true,
-  projectUpdates: true,
-  marketingEmails: false,
-  desktopNotifications: true,
-  darkMode: false,
-};
+const defaultSettings = { darkMode: false };
 
 export default function Settings() {
   const navigate = useNavigate();
   const { updateProfile } = useStore();
-  const { user, logout: signOut } = useAuth();
+  const { user, logout: signOut, changePassword: updatePassword } = useAuth();
   const isClient = user?.role === 'client';
   const isFreelancer = user?.role === 'freelancer';
   const isAdmin = user?.role === 'admin';
@@ -48,6 +45,7 @@ export default function Settings() {
     bio: user?.bio || '',
   });
   const [busy, setBusy] = useState(false);
+  const [desktopOn, setDesktopOn] = useState(desktopNotificationsOn);
 
   const [passwords, setPasswords] = useState({
     current: '',
@@ -69,11 +67,10 @@ export default function Settings() {
     window.settingsToastTimer = window.setTimeout(() => setToast(''), 2500);
   };
 
-  const toggleSetting = (key) => {
-    setSettings((current) => ({
-      ...current,
-      [key]: !current[key],
-    }));
+  const toggleDesktopNotifications = async () => {
+    const on = await setDesktopNotifications(!desktopOn);
+    if (!desktopOn && !on) notify('Your browser blocked notifications. Allow them in the browser settings first.');
+    setDesktopOn(on);
   };
 
   const saveProfile = async (event) => {
@@ -116,12 +113,9 @@ export default function Settings() {
 
     setBusy(true);
     try {
-      const result = await api.post('/auth/change-password', {
-        currentPassword: passwords.current,
-        newPassword: passwords.new,
-      });
+      const message = await updatePassword(passwords.current, passwords.new);
       setPasswords({ current: '', new: '', confirm: '' });
-      notify(result.message);
+      notify(message);
     } catch (error) {
       notify(error.message);
     } finally {
@@ -159,6 +153,7 @@ export default function Settings() {
             </div>
             <div>
               <strong>{user?.fullName}</strong>
+              <VerifiedBadge show={user?.isVerified} />
               <span>{user?.email}</span>
             </div>
           </div>
@@ -339,35 +334,35 @@ export default function Settings() {
               <div className="settings-section-heading">
                 <div>
                   <h2>Notification Preferences</h2>
-                  <p>Choose which notifications you want to receive.</p>
+                  <p>Choose how you hear about new activity.</p>
                 </div>
                 <Bell size={22} />
               </div>
 
               <div className="settings-options">
-                {[
-                  ['emailNotifications', 'Email Notifications', 'Receive important updates by email.'],
-                  ['projectUpdates', 'Project Updates', 'Get notified about applications and project activity.'],
-                  ['desktopNotifications', 'Desktop Notifications', 'Show notifications on your device.'],
-                  ['marketingEmails', 'Tips & Promotions', 'Receive SkillLink news, tips, and special offers.'],
-                ].map(([key, title, description]) => (
-                  <div className="settings-option" key={key}>
-                    <div>
-                      <strong>{title}</strong>
-                      <p>{description}</p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={settings[key]}
-                      className={`settings-switch ${settings[key] ? 'on' : ''}`}
-                      onClick={() => toggleSetting(key)}
-                    >
-                      <span />
-                    </button>
+                <div className="settings-option">
+                  <div>
+                    <strong>Desktop notifications</strong>
+                    <p>
+                      {desktopNotificationsSupported()
+                        ? 'Show new SkillLink notifications on this device while the tab is in the background.'
+                        : 'This browser does not support desktop notifications.'}
+                    </p>
                   </div>
-                ))}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={desktopOn}
+                    aria-label="Desktop notifications"
+                    className={`settings-switch ${desktopOn ? 'on' : ''}`}
+                    onClick={toggleDesktopNotifications}
+                    disabled={!desktopNotificationsSupported()}
+                  >
+                    <span />
+                  </button>
+                </div>
               </div>
+              <p className="settings-hint">Notifications inside SkillLink are always on. SkillLink does not send emails.</p>
             </div>
           )}
 

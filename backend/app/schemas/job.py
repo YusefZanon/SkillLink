@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from app.schemas.common import CamelModel
+from app.schemas.common import CamelModel, strip_text
 from app.schemas.user import PublicUserOut
 
 WorkType = Literal["Remote", "Hybrid", "Onsite"]
@@ -28,6 +28,12 @@ def _clean_skills(value: list[str] | None) -> list[str] | None:
     return list(seen.values())
 
 
+def _not_past(value: date | None) -> date | None:
+    if value is not None and value < date.today():
+        raise ValueError("Deadline cannot be in the past.")
+    return value
+
+
 class JobIn(CamelModel):
     title: str = Field(min_length=5, max_length=160)
     description: str = Field(min_length=20, max_length=5000)
@@ -40,10 +46,13 @@ class JobIn(CamelModel):
     skills: list[str] = Field(default_factory=list, max_length=15)
     deadline: date | None = None
 
+    _strip = field_validator("title", "description", mode="before")(strip_text)
+
     @field_validator("skills")
     @classmethod
     def clean_skills(cls, value: list[str] | None) -> list[str] | None:
         return _clean_skills(value)
+
     @field_validator("category")
     @classmethod
     def category_known(cls, value: str) -> str:
@@ -54,9 +63,7 @@ class JobIn(CamelModel):
     @field_validator("deadline")
     @classmethod
     def deadline_future(cls, value: date | None) -> date | None:
-        if value is not None and value < date.today():
-            raise ValueError("Deadline cannot be in the past.")
-        return value
+        return _not_past(value)
 
     @model_validator(mode="after")
     def budget_order(self):
@@ -77,10 +84,18 @@ class JobUpdateIn(CamelModel):
     skills: list[str] | None = Field(default=None, max_length=15)
     deadline: date | None = None
 
+    _strip = field_validator("title", "description", mode="before")(strip_text)
+
+    @field_validator("deadline")
+    @classmethod
+    def deadline_future(cls, value: date | None) -> date | None:
+        return _not_past(value)
+
     @field_validator("skills")
     @classmethod
     def clean_skills(cls, value: list[str] | None) -> list[str] | None:
         return _clean_skills(value)
+
     @field_validator("category")
     @classmethod
     def category_known(cls, value: str | None) -> str | None:
@@ -109,6 +124,11 @@ class JobOut(CamelModel):
     skills: list[str]
     company: str
     client_name: str
+    client_verified: bool = False
+    # False once the job is taken, closed, past its deadline, or its client is suspended.
+    accepts_applications: bool = False
+    # Only filled for the job's owner and administrators.
+    review_note: str = ""
     applicants_count: int = 0
     is_saved: bool = False
     my_application_status: str | None = None

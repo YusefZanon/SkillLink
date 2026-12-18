@@ -6,6 +6,11 @@ from pydantic.alias_generators import to_camel
 T = TypeVar("T")
 
 
+def strip_text(value):
+    """Trims text before its length is checked, so a title of spaces counts as empty."""
+    return value.strip() if isinstance(value, str) else value
+
+
 class CamelModel(BaseModel):
     """JSON uses camelCase (matches the React app); Python uses snake_case."""
 

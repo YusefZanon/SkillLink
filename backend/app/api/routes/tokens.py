@@ -10,8 +10,8 @@ from app.core.deps import get_current_user
 from app.db.session import get_db
 from app.models import TokenTransaction, User
 from app.schemas.common import CamelModel, Page
-from app.services.applications import change_tokens, lock_user
 from app.services.events import commit_and_push, notify, record_activity
+from app.services.wallet import change_tokens, lock_user
 
 router = APIRouter(prefix="/tokens", tags=["tokens"])
 

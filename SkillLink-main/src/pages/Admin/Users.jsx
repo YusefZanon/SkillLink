@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Search, ShieldCheck, ShieldOff, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CheckCircle2, Search, ShieldCheck, ShieldOff, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
+import VerifiedBadge from '../../components/VerifiedBadge';
 import { formatDate, initials, timeAgo } from '../../utils/format';
 import './admin.css';
 
@@ -33,7 +34,8 @@ export default function AdminUsers() {
     const params = { page, pageSize: PAGE_SIZE };
     if (query) params.q = query;
     if (role) params.role = role;
-    if (state) params.isActive = state === 'active';
+    if (state === 'verified' || state === 'unverified') params.isVerified = state === 'verified';
+    else if (state) params.isActive = state === 'active';
     api.get('/admin/users', params)
       .then((result) => {
         if (!cancelled) setData({ items: result.items, total: result.total, loaded: true, error: '' });
@@ -68,6 +70,20 @@ export default function AdminUsers() {
     }
   };
 
+  const toggleVerified = async (target) => {
+    if (target.isVerified && !window.confirm(`Remove the Verified badge from ${target.fullName}?`)) return;
+    setBusyId(target.id);
+    try {
+      await api.patch(`/admin/users/${target.id}`, { isVerified: !target.isVerified });
+      showToast(target.isVerified ? `${target.fullName} is no longer verified.` : `${target.fullName} is now verified.`);
+      setReloadKey((key) => key + 1);
+    } catch (error) {
+      showToast(error.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
 
   return (
@@ -76,7 +92,7 @@ export default function AdminUsers() {
         <div>
           <span className="admin-eyebrow">ADMINISTRATION</span>
           <h1>Users</h1>
-          <p>Search accounts and suspend users who break the platform rules.</p>
+          <p>Verify accounts you have checked, and suspend users who break the platform rules.</p>
         </div>
       </div>
 
@@ -100,6 +116,8 @@ export default function AdminUsers() {
           <option value="">All statuses</option>
           <option value="active">Active</option>
           <option value="suspended">Suspended</option>
+          <option value="verified">Verified</option>
+          <option value="unverified">Not verified</option>
         </select>
       </div>
 
@@ -131,13 +149,13 @@ export default function AdminUsers() {
                   <div className="admin-user-cell">
                     <div className="admin-avatar">{initials(u.fullName)}</div>
                     <div>
-                      <strong>{u.fullName}</strong>
+                      <strong>{u.fullName} <VerifiedBadge show={u.isVerified} /></strong>
                       <span>{u.email}</span>
                     </div>
                   </div>
                 </td>
                 <td><span className={`admin-role ${u.role}`}>{u.role}</span></td>
-                <td>{u.role === 'freelancer' ? u.tokenBalance : '—'}</td>
+                <td>{u.role === 'admin' ? '—' : u.tokenBalance}</td>
                 <td>{formatDate(u.createdAt)}</td>
                 <td>{u.lastSeenAt ? timeAgo(u.lastSeenAt) : '—'}</td>
                 <td>
@@ -146,6 +164,15 @@ export default function AdminUsers() {
                   </span>
                 </td>
                 <td className="admin-actions-cell">
+                  {u.role !== 'admin' && (
+                    <button
+                      className="admin-button small secondary"
+                      onClick={() => toggleVerified(u)}
+                      disabled={busyId === u.id}
+                    >
+                      <CheckCircle2 size={14} /> {u.isVerified ? 'Remove badge' : 'Verify'}
+                    </button>
+                  )}{' '}
                   {u.id !== me?.id && (
                     <button
                       className={`admin-button small ${u.isActive ? 'danger' : 'secondary'}`}

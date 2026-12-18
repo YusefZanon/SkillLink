@@ -18,7 +18,8 @@ const PAGE_INFO = [
   ['/ai-assistant', 'AI Assistant', 'Ask anything about using SkillLink, in English or Arabic.'],
   ['/settings', 'Settings', 'Manage your account preferences.'],
   ['/admin', 'Admin Overview', 'Platform activity at a glance.'],
-  ['/admin/users', 'Users', 'Search, suspend and reactivate accounts.'],
+  ['/admin/jobs', 'Project Approval', 'Check new projects before freelancers can see them.'],
+  ['/admin/users', 'Users', 'Search, verify, suspend and reactivate accounts.'],
   ['/admin/knowledge-base', 'Knowledge Base', 'Manage the guide the AI Assistant answers from.'],
 ];
 
@@ -135,7 +136,7 @@ export default function Header() {
           </div>
         )}
 
-        {isFreelancer && (
+        {user && user.role !== 'admin' && (
           <button className="token-balance" onClick={() => navigate('/tokens')} title="Open the Token Store">
             <Coins size={19} />
             <span>{user?.tokens ?? 0} Tokens</span>

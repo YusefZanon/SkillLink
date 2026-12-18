@@ -16,7 +16,7 @@ The applicants page lists every freelancer who applied to that project (withdraw
 
 ## What you see for each applicant
 
-- The freelancer's name, professional title, location and hourly rate
+- The freelancer's name, professional title, location and hourly rate, with a **Verified** badge if the SkillLink team checked the account
 - Their skills and bio
 - Their cover letter
 - The date they applied and the current status of the application
@@ -39,7 +39,7 @@ The freelancer is notified every time you change the status.
 
 - The application becomes **Accepted**.
 - The project moves to **In Progress** and stops accepting new applications.
-- You can accept only **one** freelancer per project. Other applicants keep their current status; reject them if you no longer need them, so they know your decision.
+- You can accept only **one** freelancer per project. All other applicants who were still waiting are **cancelled automatically** and notified. Their tokens are not refunded.
 
 ## Tokens and rejections
 

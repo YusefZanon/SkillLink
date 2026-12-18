@@ -26,6 +26,9 @@ async def user_from_access_token(db: AsyncSession, token: str | None) -> User | 
     user = await db.get(User, user_id)
     if user is None or not user.is_active:
         return None
+    # The version goes up when the password changes, which ends every older session at once.
+    if payload.get("ver", 0) != user.token_version:
+        return None
     return user
 
 

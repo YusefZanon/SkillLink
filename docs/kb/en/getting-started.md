@@ -10,7 +10,7 @@ title: Getting Started with SkillLink
 
 SkillLink is a freelancing platform that connects **clients** (people and companies who need work done) with **freelancers** (independent professionals who do the work). Clients post projects, freelancers apply to them, and both sides talk to each other through built-in messaging.
 
-SkillLink uses **tokens** instead of fees: freelancers spend a small number of tokens each time they apply to a job. This keeps applications serious and reduces spam for clients.
+SkillLink uses **tokens** instead of fees: freelancers spend a small number of tokens each time they apply to a job, and an answer from the AI Assistant also costs tokens. This keeps applications serious and reduces spam for clients.
 
 ## Creating an account
 
@@ -22,7 +22,7 @@ SkillLink uses **tokens** instead of fees: freelancers spend a small number of t
 
 Your password must be at least 8 characters long and contain at least one letter and one number.
 
-Every new account receives a **welcome bonus of 50 tokens**.
+Every new account receives a **welcome bonus of 40 tokens**.
 
 ## Logging in and out
 
@@ -40,7 +40,7 @@ Every new account receives a **welcome bonus of 50 tokens**.
 ## Your first steps as a client
 
 1. Complete your company details in **Settings** (company name, location and description).
-2. On your **Dashboard**, click **Post a New Project** and describe the work.
+2. On your **Dashboard**, click **Post a New Project** and describe the work. The SkillLink team approves it before freelancers can see it.
 3. When freelancers apply, open the project and click **View Applicants** to review them.
 4. Shortlist, message and accept the freelancer you want to work with.
 

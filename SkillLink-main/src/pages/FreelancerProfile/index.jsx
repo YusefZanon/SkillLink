@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '../../context/StoreContext';
+import VerifiedBadge from '../../components/VerifiedBadge';
 import {
   UserRound, MapPin, Mail, Briefcase, DollarSign,
   Plus, X, Save, Camera, CheckCircle2
@@ -105,7 +106,7 @@ export default function FreelancerProfile() {
             </div>
 
             <div className="profile-identity-info">
-              <h2>{form.fullName || 'Your Name'}</h2>
+              <h2>{form.fullName || 'Your Name'} <VerifiedBadge show={user.isVerified} /></h2>
               <p>{form.title || 'Add your professional title'}</p>
               <span><MapPin size={14} /> {form.location || 'Add your location'}</span>
             </div>

@@ -56,20 +56,18 @@ export const APPLICATION_STATUS = {
   shortlisted: { label: 'Shortlisted', className: 'interview' },
   accepted: { label: 'Accepted', className: 'accepted' },
   rejected: { label: 'Rejected', className: 'rejected' },
+  cancelled: { label: 'Cancelled', className: 'pending' },
   withdrawn: { label: 'Withdrawn', className: 'pending' },
 };
 
 export const JOB_STATUS = {
+  pending: { label: 'Waiting for Approval', className: 'waiting' },
   open: { label: 'Open', className: 'open' },
   in_progress: { label: 'In Progress', className: 'progress' },
   completed: { label: 'Completed', className: 'completed' },
   closed: { label: 'Closed', className: 'closed' },
+  rejected: { label: 'Not Approved', className: 'rejected' },
 };
-
-export const CATEGORIES = [
-  'Web Development', 'Mobile Development', 'UI/UX Design', 'Graphic Design',
-  'Writing & Translation', 'Digital Marketing', 'Data & AI', 'Video & Animation', 'Other',
-];
 
 export function initials(name = '') {
   return name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?';

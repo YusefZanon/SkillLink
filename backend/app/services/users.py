@@ -1,4 +1,5 @@
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import ClientProfile, FreelancerProfile, Skill, User
@@ -43,6 +44,7 @@ def to_user_out(user: User) -> UserOut:
         role=user.role,
         is_active=user.is_active,
         token_balance=user.token_balance,
+        is_verified=user.is_verified,
         avatar=user.initials,
         created_at=user.created_at,
         profile_completion=profile_completion(user),
@@ -55,6 +57,7 @@ def to_public_user(user: User) -> PublicUserOut:
         id=user.id,
         full_name=user.full_name,
         role=user.role,
+        is_verified=user.is_verified,
         avatar=user.initials,
         member_since=user.created_at,
         **_profile_fields(user),
@@ -64,19 +67,19 @@ def to_public_user(user: User) -> PublicUserOut:
 async def get_or_create_skills(db: AsyncSession, names: list[str]) -> list[Skill]:
     if not names:
         return []
-    lowered = [n.lower() for n in names]
-    existing = (await db.scalars(select(Skill).where(func.lower(Skill.name).in_(lowered)))).all()
-    by_lower = {s.name.lower(): s for s in existing}
-    result = []
-    for name in names:
-        skill = by_lower.get(name.lower())
-        if skill is None:
-            skill = Skill(name=name)
-            db.add(skill)
-            by_lower[name.lower()] = skill
-        result.append(skill)
-    await db.flush()
-    return result
+
+    async def find() -> dict[str, Skill]:
+        lowered = [n.lower() for n in names]
+        rows = (await db.scalars(select(Skill).where(func.lower(Skill.name).in_(lowered)))).all()
+        return {s.name.lower(): s for s in rows}
+
+    by_lower = await find()
+    missing = [{"name": n} for n in names if n.lower() not in by_lower]
+    if missing:
+        # Someone else may add the same skill at this moment; that must not fail the request.
+        await db.execute(insert(Skill).values(missing).on_conflict_do_nothing(index_elements=["name"]))
+        by_lower = await find()
+    return [by_lower[n.lower()] for n in names]
 
 
 def ensure_profile(user: User) -> None:

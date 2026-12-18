@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import ApplyDialog from '../../components/jobs/ApplyDialog';
+import VerifiedBadge from '../../components/VerifiedBadge';
 import './index.css';
 
 export default function SavedJobs() {
@@ -49,7 +50,7 @@ export default function SavedJobs() {
     showToast(result.message);
   };
 
-  const canApply = (job) => job.status === 'open' && !job.applied;
+  const canApply = (job) => job.acceptsApplications && !job.applied;
 
   const handleApply = (job) => {
     setSelectedJob(null);
@@ -115,13 +116,13 @@ export default function SavedJobs() {
               <div className="saved-job-info">
                 <span className="saved-job-category">{job.category}</span>
                 <h3>{job.title}</h3>
-                <p className="saved-company">{job.company}</p>
+                <p className="saved-company">{job.company} <VerifiedBadge show={job.clientVerified} /></p>
               </div>
 
               <div className="saved-job-meta">
                 <span><MapPin size={15} /> {job.type || 'Not specified'}</span>
                 {job.applied && <span className="saved-tag">Applied</span>}
-                {job.status !== 'open' && <span className="saved-tag">Closed</span>}
+                {!job.acceptsApplications && <span className="saved-tag">Not accepting applications</span>}
                 <span><Clock size={15} /> {job.postedAt || 'Recently posted'}</span>
               </div>
 
@@ -194,7 +195,7 @@ export default function SavedJobs() {
                 onClick={() => handleApply(selectedJob)}
                 disabled={!canApply(selectedJob)}
               >
-                <Send size={17} /> {selectedJob.applied ? 'Applied' : selectedJob.status !== 'open' ? 'Not accepting applications' : 'Apply Now'}
+                <Send size={17} /> {selectedJob.applied ? 'Applied' : !selectedJob.acceptsApplications ? 'Not accepting applications' : 'Apply Now'}
               </button>
             </div>
           </div>

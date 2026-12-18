@@ -6,10 +6,11 @@ import {
 } from 'lucide-react';
 import { useRealtime } from '../../context/RealtimeContext';
 import { api } from '../../services/api';
+import VerifiedBadge from '../../components/VerifiedBadge';
 import { APPLICATION_STATUS, JOB_STATUS, formatDate, mapJob } from '../../utils/format';
 import './index.css';
 
-const FILTERS = ['all', 'under_review', 'shortlisted', 'accepted', 'rejected'];
+const FILTERS = ['all', 'under_review', 'shortlisted', 'accepted', 'rejected', 'cancelled'];
 
 function rate(value) {
   if (value == null || value === '') return null;
@@ -68,7 +69,7 @@ export default function Applicants() {
   const changeStatus = async (applicant, status) => {
     const name = applicant.freelancer.fullName;
     const questions = {
-      accepted: `Accept ${name} for this project? The project will move to In Progress and stop accepting applications.`,
+      accepted: `Accept ${name} for this project? The project moves to In Progress, and all other waiting applicants are cancelled without a refund.`,
       rejected: `Reject ${name}'s application? This cannot be undone and the tokens are not refunded.`,
     };
     if (questions[status] && !window.confirm(questions[status])) return;
@@ -139,7 +140,9 @@ export default function Applicants() {
 
       {job.status !== 'open' && (
         <p className="applicants-note">
-          This project is {jobStatus.label.toLowerCase()}, so no more applicants can be accepted.
+          {job.status === 'pending'
+            ? 'This project is waiting for approval. You can accept a freelancer once it is open again.'
+            : `This project is ${jobStatus.label.toLowerCase()}, so no more applicants can be accepted.`}
         </p>
       )}
 
@@ -179,7 +182,7 @@ export default function Applicants() {
                 <div className="applicant-top">
                   <div className="applicant-avatar">{f.avatar}</div>
                   <div className="applicant-identity">
-                    <h3>{f.fullName}</h3>
+                    <h3>{f.fullName} <VerifiedBadge show={f.isVerified} /></h3>
                     <p>{f.title || 'Freelancer'}</p>
                     <div className="applicant-facts">
                       {f.location && <span><MapPin size={13} /> {f.location}</span>}
@@ -238,7 +241,7 @@ export default function Applicants() {
             <div className="applicant-top">
               <div className="applicant-avatar large">{profile.freelancer.avatar}</div>
               <div className="applicant-identity">
-                <h3>{profile.freelancer.fullName}</h3>
+                <h3>{profile.freelancer.fullName} <VerifiedBadge show={profile.freelancer.isVerified} /></h3>
                 <p>{profile.freelancer.title || 'Freelancer'}</p>
                 <div className="applicant-facts">
                   {profile.freelancer.location && <span><MapPin size={13} /> {profile.freelancer.location}</span>}

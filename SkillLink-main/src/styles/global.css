@@ -126,3 +126,63 @@ a {
   font-size: 13px;
   margin-top: 4px;
 }
+
+
+.app-loader strong { color: var(--text, #263148); font-size: 17px; }
+.app-loader span { max-width: 360px; padding: 0 16px; text-align: center; }
+.app-loader-button {
+  padding: 9px 18px;
+  color: #fff;
+  background: var(--blue);
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Pages style the spans next to names, so the badge keeps its own look everywhere. */
+span.verified-badge.verified-badge.verified-badge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 6px;
+  padding: 2px 8px;
+  color: #1f7a57;
+  background: #e8f7ef;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.client-status.waiting,
+.applicants-job-status.waiting { color: #96610f; background: #fef6e4; }
+.client-status.rejected,
+.applicants-job-status.rejected { color: #c24141; background: #fdecec; }
+
+.review-note {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  color: #4b566b;
+  background: #fdf3f3;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.load-more { display: flex; justify-content: center; padding: 18px 0 6px; }
+.load-more button {
+  padding: 10px 22px;
+  color: var(--blue);
+  background: #fff;
+  border: 1px solid var(--blue);
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.load-more button:disabled { opacity: 0.6; cursor: wait; }

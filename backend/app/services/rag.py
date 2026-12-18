@@ -12,7 +12,7 @@ from app.services import llm
 _ARABIC = re.compile(r"[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]")
 _LATIN = re.compile(r"[A-Za-z]")
 
-SUPPORT_EMAIL = "support@skilllink.example"
+SUPPORT_EMAIL = settings.support_email
 
 
 def detect_language(text: str) -> str:
@@ -53,6 +53,11 @@ REFUSAL_REPLY = {
 ERROR_REPLY = {
     "en": "Sorry, the assistant is not available right now. Please try again in a moment.",
     "ar": "عذراً، المساعد غير متاح حالياً. يرجى المحاولة مرة أخرى بعد قليل.",
+}
+
+NO_TOKENS_REPLY = {
+    "en": f"You need {settings.assistant_token_cost} tokens for an answer. Visit the Token Store to add more.",
+    "ar": f"تحتاج إلى {settings.assistant_token_cost} توكنز للحصول على إجابة. أضف المزيد من صفحة Token Store.",
 }
 
 _SYSTEM_PROMPT = {

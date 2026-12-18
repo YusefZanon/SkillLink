@@ -35,7 +35,7 @@ Ollama  (qwen3.5:4b for chat, bge-m3 for embeddings, GPU)
 | Container | Image | Purpose |
 |---|---|---|
 | `db` | `pgvector/pgvector:pg16` | App data and document vectors, stored on a named volume |
-| `ollama` | `ollama/ollama` (NVIDIA GPU) | Runs the LLM and the embedding model; pulls both models on first start |
+| `ollama` | `ollama/ollama` (processor, or NVIDIA GPU with `docker-compose.gpu.yml`) | Runs the LLM and the embedding model; pulls both models on first start |
 | `backend` | Python 3.12 slim | Runs migrations, then seed data, then indexes the guide, then serves the API with uvicorn |
 | `frontend` | Node build stage, then `nginx:alpine` | Serves the React app and forwards `/api` and `/ws` to the backend (same address, so the login cookie works) |
 
@@ -98,13 +98,13 @@ SkillLink-main/                     ← workspace root
 
 | Table | Key columns |
 |---|---|
-| `users` | id (UUID), email (unique), password_hash, full_name, role (`freelancer`/`client`/`admin`), is_active, token_balance, created_at |
+| `users` | id (UUID), email (unique), password_hash, full_name, role (`freelancer`/`client`/`admin`), is_active, is_verified, token_balance, token_version (raised to end all logins), created_at |
 | `freelancer_profiles` | user_id, title, location, hourly_rate, bio, avatar_initials, profile_completion |
 | `client_profiles` | user_id, company_name, location, bio |
 | `skills` / `user_skills` | name (unique) / user_id, skill_id |
-| `jobs` | id, client_id, title, description, category, work_type (Remote/Hybrid/Onsite), budget_min, budget_max, payment_type, experience_level, tokens_required, status (`open`/`in_progress`/`completed`/`closed`), featured, deadline, created_at |
+| `jobs` | id, client_id, title, description, category, work_type (Remote/Hybrid/Onsite), budget_min, budget_max, payment_type, experience_level, tokens_required, status (`pending`/`open`/`in_progress`/`completed`/`closed`/`rejected`), review_note, featured, deadline, created_at |
 | `job_skills` | job_id, skill_id |
-| `applications` | id, job_id, freelancer_id, cover_letter, status (`under_review`/`shortlisted`/`accepted`/`rejected`/`withdrawn`), tokens_spent, created_at, updated_at. A freelancer can apply to a job only once |
+| `applications` | id, job_id, freelancer_id, cover_letter, status (`under_review`/`shortlisted`/`accepted`/`rejected`/`cancelled`/`withdrawn`), tokens_spent, created_at, updated_at. A freelancer can apply to a job only once |
 | `saved_jobs` | user_id, job_id (together unique) |
 | `token_transactions` | id, user_id, type (`bonus`/`purchase`/`spent`/`refund`), amount, description, reference_id, created_at |
 | `notifications` | id, user_id, title, message, is_read, created_at |
@@ -117,11 +117,14 @@ SkillLink-main/                     ← workspace root
 | `ai_chat_sessions` / `ai_chat_messages` | user_id, created_at / session_id, role, content, sources (JSON), created_at |
 
 ### Business rules
-- **Welcome bonus:** 50 tokens on sign-up.
-- **Job token cost** is set automatically from the top of the budget range: up to $300 costs 5, $300–800 costs 10, above $800 costs 15.
+- **Welcome bonus:** 40 tokens on sign-up.
+- **Application cost:** 5 tokens for every job.
+- **AI assistant cost:** 5 tokens for every answer written by the model. Greetings, refusals and failed answers are free, and administrators do not pay.
+- **Approval:** a new job is `pending` until an administrator approves it (`open`) or refuses it with a reason (`rejected`). A new title, description or category needs approval again.
+- **Verification:** an administrator can give a user the Verified badge. Unverified users can still post and apply.
 - **Applying:** check the balance, subtract the tokens, record the transaction, create the application, and create the notification and activity entries. All of this happens in **one database transaction**, with the user's row locked (`SELECT ... FOR UPDATE`) so two applications at the same time cannot overspend.
 - **Withdrawing** while still `under_review` refunds the tokens. A rejection does **not** refund them.
-- **Accepting** an application sets the job to `in_progress`. The client can then mark the job `completed`.
+- **Accepting** an application sets the job to `in_progress` and cancels all other waiting applications without a refund. The client can then mark the job `completed`.
 - **Messaging:** a conversation belongs to one application. Only that application's freelancer and the job's client can read or send in it. Suspended users cannot send.
 - **Demo token purchase:** fixed packages, credited immediately, no payment.
 
@@ -145,7 +148,8 @@ All routes are under `/api`.
 | Conversations | `GET /conversations`, `POST /conversations` (by application_id), `GET /conversations/{id}/messages?before=&limit=`, `POST /conversations/{id}/messages`, `POST /conversations/{id}/read` |
 | WebSocket | `GET /ws`. Events sent to the browser: `message.new`, `message.read`, `typing`, `presence`. Events from the browser: `typing`, `read` |
 | Assistant | `POST /assistant/chat` (SSE stream), `GET /assistant/sessions`, `GET /assistant/sessions/{id}`, `DELETE /assistant/sessions/{id}` |
-| Admin | `GET /admin/stats`, `GET /admin/users`, `PATCH /admin/users/{id}` (suspend/activate), `GET/POST/PUT/DELETE /admin/kb/documents`, `POST /admin/kb/reindex` |
+| Rules | `GET /rules` (token prices, categories, support address; public) |
+| Admin | `GET /admin/stats`, `GET /admin/users`, `PATCH /admin/users/{id}` (suspend/activate, verify), `GET /admin/jobs`, `POST /admin/jobs/{id}/approve`, `POST /admin/jobs/{id}/reject`, `GET/POST/PUT/DELETE /admin/kb/documents`, `POST /admin/kb/reindex` |
 | Health | `GET /health` (database + Ollama reachable) |
 
 ---
@@ -204,7 +208,7 @@ Every step ends with its **tests**. I run them and report the results before mov
 - Role checks, rejection of suspended users, and profile get/update for freelancers and clients.
 
 **Tests (pytest)**
-- [ ] Registering as a freelancer gives 50 tokens and a `bonus` transaction.
+- [ ] Registering as a freelancer gives 40 tokens and a `bonus` transaction.
 - [ ] A duplicate email returns 409. A weak password or bad email returns 422.
 - [ ] Login with the correct password gives an access token and a refresh cookie. A wrong password returns 401.
 - [ ] Refresh returns a new access token, and the old refresh token stops working. After logout, refresh returns 401.
@@ -270,7 +274,7 @@ Every step ends with its **tests**. I run them and report the results before mov
 
 **Tests**
 - [ ] A script checks that every English file has an Arabic file with the same `slug`, and that front matter is valid.
-- [ ] A script checks that the guide's numbers match the backend rules (welcome bonus, token tiers, refund rules, application statuses) by reading them from the backend config.
+- [ ] A script checks that the guide's numbers match the backend rules (welcome bonus, token prices, refund rules, application statuses) by reading them from the backend config.
 - [ ] Manual review: the Arabic text reads naturally and is not a word-for-word translation.
 
 ---
@@ -324,7 +328,7 @@ Every step ends with its **tests**. I run them and report the results before mov
 
 **Tests**
 - [ ] `npm run lint` and `npm run build` pass inside the frontend container build.
-- [ ] Manual freelancer run-through: sign up, check the 50 tokens, browse and filter jobs, save one, apply, see the balance drop and the application listed, withdraw, see the refund, buy demo tokens, edit the profile, change the password, log out and log back in.
+- [ ] Manual freelancer run-through: sign up, check the 40 tokens, browse and filter jobs, save one, apply, see the balance drop and the application listed, withdraw, see the refund, buy demo tokens, edit the profile, change the password, log out and log back in.
 - [ ] Manual client run-through: sign up, post a job, see the applicant (from the freelancer run-through), shortlist, message, accept, mark completed.
 - [ ] Messaging works both ways in two browsers.
 - [ ] AI widget: English and Arabic questions stream correctly and show right-to-left when needed. Logged-out users never see the widget.

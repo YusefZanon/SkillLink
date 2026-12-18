@@ -122,8 +122,8 @@ export default function SignUp() {
                   <Zap size={19} />
                 </div>
                 <div>
-                  <strong>Work smarter with AI</strong>
-                  <p>Improve your profile and proposals with AI tools.</p>
+                  <strong>Help when you need it</strong>
+                  <p>The AI Assistant explains how SkillLink works, in English and Arabic.</p>
                 </div>
               </div>
 
@@ -262,8 +262,8 @@ export default function SignUp() {
                   onChange={handleChange}
                 />
                 <span>
-                  I agree to the <a href="/terms">Terms of Service</a> and
-                  <a href="/privacy"> Privacy Policy</a>.
+                  I agree to the <Link to="/terms" target="_blank">Terms of Service</Link> and
+                  <Link to="/privacy" target="_blank"> Privacy Policy</Link>.
                 </span>
               </label>
 

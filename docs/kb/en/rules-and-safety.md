@@ -18,6 +18,8 @@ To keep SkillLink trustworthy, all users must:
 - Not post illegal content, malware or links to scams.
 - Not create multiple accounts to abuse the welcome bonus.
 
+The SkillLink team checks every new project before freelancers can see it.
+
 ## Account suspension
 
 The SkillLink team can **suspend** accounts that break these rules. A suspended account:
@@ -25,6 +27,7 @@ The SkillLink team can **suspend** accounts that break these rules. A suspended 
 - Is logged out immediately on all devices
 - Cannot log in
 - Cannot send messages or use the AI Assistant
+- Has its open projects hidden from freelancers
 
 If you think your account was suspended by mistake, contact support at support@skilllink.example.
 

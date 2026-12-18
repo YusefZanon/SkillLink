@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import time
@@ -17,6 +18,8 @@ from app.db.session import SessionLocal, get_db
 from app.models import AiChatMessage, AiChatSession, KbDocument, User
 from app.schemas.common import CamelModel
 from app.services import llm, rag
+from app.services.realtime import run_in_background
+from app.services.wallet import NOT_ENOUGH_TOKENS, change_tokens, lock_user
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 log = logging.getLogger(__name__)
@@ -72,12 +75,36 @@ async def _get_session(db: AsyncSession, user: User, session_id: uuid.UUID) -> A
     return session
 
 
+async def _charge(user_id: uuid.UUID, session_id: uuid.UUID) -> bool:
+    """Takes the price of one answer. Returns False when the balance is too low."""
+    async with SessionLocal() as db:
+        user = await lock_user(db, user_id)
+        if user.token_balance < settings.assistant_token_cost:
+            return False
+        await change_tokens(db, user, -settings.assistant_token_cost, "spent", "AI Assistant answer", session_id)
+        await db.commit()
+        return True
+
+
+async def _refund(user_id: uuid.UUID, session_id: uuid.UUID) -> None:
+    async with SessionLocal() as db:
+        user = await lock_user(db, user_id)
+        await change_tokens(db, user, settings.assistant_token_cost, "refund",
+                            "Refund: the AI Assistant could not answer", session_id)
+        await db.commit()
+
+
 @router.post("/chat")
 async def chat(data: ChatIn, request: Request, user: User = Depends(get_current_user),
                db: AsyncSession = Depends(get_db)):
     if not limiter.allow(str(user.id)):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             "You're sending questions too quickly. Please wait a minute.")
+
+    # Only answers written by the model cost tokens: greetings, refusals and failures are free.
+    costs_tokens = user.role != "admin" and not rag.is_greeting(data.message)
+    if costs_tokens and user.token_balance < settings.assistant_token_cost:
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, NOT_ENOUGH_TOKENS)
 
     if data.session_id:
         session = await _get_session(db, user, data.session_id)
@@ -93,7 +120,7 @@ async def chat(data: ChatIn, request: Request, user: User = Depends(get_current_
     db.add(AiChatMessage(session_id=session.id, role="user", content=data.message))
     await db.commit()
 
-    session_id, role, question = session.id, user.role, data.message
+    session_id, user_id, role, question = session.id, user.id, user.role, data.message
     language = rag.detect_language(question)
 
     async def stream():
@@ -101,6 +128,7 @@ async def chat(data: ChatIn, request: Request, user: User = Depends(get_current_
         yield _sse("meta", {"sessionId": str(session_id), "language": language})
         answer_parts: list[str] = []
         sources: list[dict] = []
+        charged = False
         try:
             if rag.is_greeting(question):
                 answer_parts.append(rag.GREETING_REPLY[language])
@@ -112,6 +140,9 @@ async def chat(data: ChatIn, request: Request, user: User = Depends(get_current_
                 if not relevant:
                     answer_parts.append(rag.REFUSAL_REPLY[language])
                     yield _sse("token", {"t": answer_parts[-1]})
+                elif costs_tokens and not (charged := await _charge(user_id, session_id)):
+                    answer_parts.append(rag.NO_TOKENS_REPLY[language])
+                    yield _sse("error", {"message": answer_parts[-1]})
                 else:
                     messages = rag.build_messages(question, language, role, relevant, history)
                     first = True
@@ -123,10 +154,21 @@ async def chat(data: ChatIn, request: Request, user: User = Depends(get_current_
                         yield _sse("token", {"t": piece})
                         if await request.is_disconnected():
                             break
+                    if not "".join(answer_parts).strip():
+                        raise llm.LLMError("The model returned an empty answer.")
                     sources = rag.sources_from(relevant)
+        except (asyncio.CancelledError, GeneratorExit):
+            # The user left. Nothing was shown yet, so nothing is charged.
+            if charged and not answer_parts:
+                run_in_background(_refund(user_id, session_id))
+            raise
         except Exception:  # noqa: BLE001
             log.exception("Assistant failed")
+            if charged:
+                await _refund(user_id, session_id)
+                charged = False
             answer_parts = [rag.ERROR_REPLY[language]]
+            sources = []
             yield _sse("error", {"message": rag.ERROR_REPLY[language]})
 
         answer = "".join(answer_parts).strip() or rag.ERROR_REPLY[language]
@@ -139,7 +181,8 @@ async def chat(data: ChatIn, request: Request, user: User = Depends(get_current_
                 chat_session.updated_at = datetime.now(chat_session.updated_at.tzinfo)
             await save_db.commit()
             message_id = message.id
-        yield _sse("done", {"messageId": str(message_id), "elapsed": round(time.perf_counter() - started, 2)})
+        yield _sse("done", {"messageId": str(message_id), "elapsed": round(time.perf_counter() - started, 2),
+                            "tokensCharged": settings.assistant_token_cost if charged else 0})
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

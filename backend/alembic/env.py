@@ -15,7 +15,7 @@ if config.config_file_name is not None:
 
 # Allow overriding the URL (used by tests): alembic -x db_url=...
 db_url = context.get_x_argument(as_dictionary=True).get("db_url") or settings.database_url
-config.set_main_option("sqlalchemy.url", db_url)
+config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))  # % is special in ini files
 
 target_metadata = Base.metadata
 

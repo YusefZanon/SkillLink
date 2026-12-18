@@ -1,0 +1,5 @@
+# Exact versions, so every build installs the same packages. To pin everything after a build that
+# passed the tests, replace this file with the output of:
+#   docker compose run --rm --no-deps tests pip freeze
+fastapi==0.165.1
+SQLAlchemy==2.1.6

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import EmailStr, Field, field_validator
 
-from app.schemas.common import CamelModel
+from app.schemas.common import CamelModel, strip_text
 
 _PASSWORD_RULE = "Password must be at least 8 characters and contain a letter and a number."
 
@@ -60,6 +60,7 @@ class UserOut(CamelModel):
     role: str
     is_active: bool
     token_balance: int
+    is_verified: bool = False
     avatar: str
     created_at: datetime
     # Profile fields (freelancer or client; unused ones are empty)
@@ -76,6 +77,7 @@ class PublicUserOut(CamelModel):
     id: uuid.UUID
     full_name: str
     role: str
+    is_verified: bool = False
     avatar: str
     title: str = ""
     location: str = ""
@@ -92,6 +94,11 @@ class TokenOut(CamelModel):
     user: UserOut
 
 
+class PasswordChangedOut(CamelModel):
+    message: str
+    access_token: str
+
+
 class ProfileUpdateIn(CamelModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     title: str | None = Field(default=None, max_length=120)
@@ -100,6 +107,8 @@ class ProfileUpdateIn(CamelModel):
     bio: str | None = Field(default=None, max_length=2000)
     company_name: str | None = Field(default=None, max_length=120)
     skills: list[str] | None = Field(default=None, max_length=30)
+
+    _strip = field_validator("full_name", "title", "location", "bio", "company_name", mode="before")(strip_text)
 
     @field_validator("skills")
     @classmethod
